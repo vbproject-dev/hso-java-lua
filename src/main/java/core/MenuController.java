@@ -110,10 +110,7 @@ public class MenuController {
                 menu = new String[]{"🏆 Top 20 Kill Boss", "⚔ Point Saya"};
                 break;
             }
-            case -120: {
-                menu = new String[]{"Tukarkan Item Natal", "Informasi"};
-                break;
-            }
+            
             case -121: { // Paskibraka
                 menu = new String[]{"Tukar Bendera Merah Putih", "Tukar Kotak Hadiah 17 Agustus", "Informasi"};
                 break;
@@ -150,7 +147,15 @@ public class MenuController {
             }
 
             // ── Event Natal 🎄 ───────────────────────────────────────────────
-            case -136: { // Rusa
+            case -120: { // santa
+                menu = new String[]{"Tukarkan Item Natal", "Informasi"};
+                break;
+            }
+            case -136: { // Santa Lady
+                menu = new String[]{"Tukar Box Kecil","Tukar Box Sedang","Tukar Box Besar", "Informasi"};
+                break;
+            }
+            case -142: { // Rusa
                 menu = new String[]{"Cium Aroma Grinch", "Informasi"};
                 break;
             }
@@ -170,10 +175,7 @@ public class MenuController {
                 menu = new String[]{"Informasi"};
                 break;
             }
-            case -142: { // Santa Lady
-                menu = new String[]{"Tukar Box Kecil","Tukar Box Sedang","Tukar Box Besar", "Informasi"};
-                break;
-            }
+            
             // ─────────────────────────────────────────────────────────────────
 
             case -96: { // NPC Credit
@@ -637,6 +639,9 @@ public class MenuController {
                 break;
             // ── Event Natal 🎄 ────────────────────────────────────────────────
             case -136:
+                NpcSantaLady.onReceivedMenu(conn, index);
+                break;
+            case -142:
                 NpcRusa.onReceivedMenu(conn, index);
                 break;
             case -137:
@@ -651,9 +656,7 @@ public class MenuController {
             case -140:
                 NpcNenekSanta.onReceivedMenu(conn, index);
                 break;
-            case -142:
-                NpcSantaLady.onReceivedMenu(conn, index);
-                break;
+            
             // ─────────────────────────────────────────────────────────────────
             case -96:
                 NpcCredit.onReceivedMenu(conn, index);
