@@ -23,6 +23,12 @@ import game.event.halloween.NpcBanaspati;
 import game.event.halloween.NpcPocong;
 import game.event.halloween.NpcGerbangArwah;
 import game.event.halloween.NpcBapakBapak;
+import game.event.natal.NpcRusa;
+import game.event.natal.NpcElf;
+import game.event.natal.NpcManusiaSalju;
+import game.event.natal.NpcGerbangNatal;
+import game.event.natal.NpcNenekSanta;
+import game.event.natal.NpcSantaLady;
 
 import game.npc.NpcCredit;
 
@@ -140,6 +146,32 @@ public class MenuController {
             }
             case -134: { // Gerbang Arwah
                 menu = new String[]{"Masuk ke Arena", "Informasi Event"};
+                break;
+            }
+
+            // ── Event Natal 🎄 ───────────────────────────────────────────────
+            case -136: { // Rusa
+                menu = new String[]{"Cium Aroma Grinch", "Informasi"};
+                break;
+            }
+            case -137: { // Elf
+                menu = new String[]{"Bungkus Hadiah", "Informasi Bahan", "Top Pembuat Hadiah"};
+                break;
+            }
+            case -138: { // Manusia Salju
+                menu = new String[]{"Tebak Hadiah!", "Informasi"};
+                break;
+            }
+            case -139: { // Gerbang Natal
+                menu = new String[]{"Masuk ke Arena", "Informasi Event"};
+                break;
+            }
+            case -140: { // Nenek Santa
+                menu = new String[]{"Informasi"};
+                break;
+            }
+            case -142: { // Santa Lady
+                menu = new String[]{"Tukar Box Kecil","Tukar Box Sedang","Tukar Box Besar", "Informasi"};
                 break;
             }
             // ─────────────────────────────────────────────────────────────────
@@ -602,6 +634,25 @@ public class MenuController {
                 break;
             case -135:
                 NpcBapakBapak.onReceivedMenu(conn, index);
+                break;
+            // ── Event Natal 🎄 ────────────────────────────────────────────────
+            case -136:
+                NpcRusa.onReceivedMenu(conn, index);
+                break;
+            case -137:
+                NpcElf.onReceivedMenu(conn, index);
+                break;
+            case -138:
+                NpcManusiaSalju.onReceivedMenu(conn, index);
+                break;
+            case -139:
+                NpcGerbangNatal.onReceivedMenu(conn, index);
+                break;
+            case -140:
+                NpcNenekSanta.onReceivedMenu(conn, index);
+                break;
+            case -142:
+                NpcSantaLady.onReceivedMenu(conn, index);
                 break;
             // ─────────────────────────────────────────────────────────────────
             case -96:

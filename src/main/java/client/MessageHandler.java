@@ -22,6 +22,9 @@ import game.event.kemerdekaan.PersimpanganKematian;
 import game.event.halloween.HalloweenEvent;
 import game.event.halloween.GerbangArwah;
 import game.event.halloween.KristalArwahEvent;
+import game.event.natal.ChristmasEvent;
+import game.event.natal.GerbangNatal;
+import game.event.natal.PohonNatalEvent;
 import game.guild.GuildService;
 import game.pvp.PvpManager;
 import client.io.Message;
@@ -382,9 +385,18 @@ public class MessageHandler {
 
                 // FIX Halloween: id NPC dikirim ke client sebagai BYTE (-128..127).
                 // NPC -131..-135 ter-wrap jadi 125..121 di wire; kembalikan ke id asli.
-                if (npcId >= 121 && npcId <= 125) {
+                // NPC Natal -136..-142 ter-wrap jadi 120..114 (rentang diperluas).
+                final int npcIdRaw = npcId;
+                if (npcId >= 114 && npcId <= 125) {
                     npcId -= 256;
                 }
+                // Cadangan: id NPC event baru (< -128) ter-wrap jadi positif. Kalau id positif
+                // itu tidak ada di tabel npc tapi versi (id - 256) ada, pakai id aslinya.
+                if (npcId > 0 && game.map.MapManager.getInstance().getNpcData(npcId) == null
+                        && game.map.MapManager.getInstance().getNpcData(npcId - 256) != null) {
+                    npcId -= 256;
+                }
+                System.out.println("[NPC-CLICK] raw=" + npcIdRaw + " resolved=" + npcId); // sementara, hapus setelah tes
 
                 GlobalEvent globalEvent = GameEventManager.gI().getGlobalEvent(npcId);
                 if (globalEvent != null) {
@@ -465,6 +477,17 @@ public class MessageHandler {
                         conn.addmsg(mw);
                         mw.cleanup();
                     }
+                } else if (conn.p.map.mapId == GerbangNatal.MAP_ID) {
+                    // Sama seperti Gerbang Arwah, untuk event Natal (Gerbang Natal).
+                    GerbangNatal ev = GameEventManager.gI().getEvent(GerbangNatal.class);
+                    if (ev != null && ev.isRunning()) {
+                        Message mw = new Message(76);
+                        mw.writer().writeByte(4); // TODO: tipe cuaca salju? konfirmasi ke tim client
+                        mw.writer().writeShort(-1);
+                        mw.writer().writeShort(-1);
+                        conn.addmsg(mw);
+                        mw.cleanup();
+                    }
                 }
                 break;
             }
@@ -493,6 +516,13 @@ public class MessageHandler {
                     GerbangArwah ev = GameEventManager.gI().getEvent(GerbangArwah.class);
                     if (ev != null && ev.getKristal() != null && reqId == KristalArwahEvent.LILIN_VISUAL_ID) {
                         ev.getKristal().sendLilinInfo(conn);
+                    } else if (MapService.isCelebrationMeteorId(reqId)) {
+                        MapService.sendCelebrationMeteorInfo(conn, reqId);
+                    }
+                } else if (conn.p.map.mapId == GerbangNatal.MAP_ID) {
+                    GerbangNatal ev = GameEventManager.gI().getEvent(GerbangNatal.class);
+                    if (ev != null && ev.getKristal() != null && reqId == PohonNatalEvent.POHON_VISUAL_ID) {
+                        ev.getKristal().sendPohonInfo(conn);
                     } else if (MapService.isCelebrationMeteorId(reqId)) {
                         MapService.sendCelebrationMeteorInfo(conn, reqId);
                     }
@@ -804,6 +834,11 @@ public class MessageHandler {
         if (halloweenEvent != null && !halloweenEvent.shouldBeRemoved()) {
             Service.send_notice_nobox_yellow(conn,
                 "🎃 Malam Suro ini sangat berbahaya!, Aku Ratu Rangda memberi tugas untukmu, Gerbang pemisah telah rusak! banyak jiwa jahat berkeliaran! aku mohon bantuanmu Ksatria!!");
+        }
+        ChristmasEvent christmasEvent = GameEventManager.gI().getEvent(ChristmasEvent.class);
+        if (christmasEvent != null && !christmasEvent.shouldBeRemoved()) {
+            Service.send_notice_nobox_yellow(conn,
+                "🎄 Selamat Natal, Ksatria! Grinch mengancam Pohon Natal desa! Temui Nenek Santa, Elf, dan Penjaga Gerbang Natal untuk membantu menyelamatkan Natal!");
         }
         // ──────────────────────────────────────────────────────────────────────
 

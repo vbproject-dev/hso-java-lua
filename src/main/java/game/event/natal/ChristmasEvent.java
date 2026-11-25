@@ -10,25 +10,28 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Event induk Natal. Musim: 1 Des - 1 Jan. Sub-event: GerbangNatal (wave
+ * defense Pohon Natal) dan GrinchAmbush (boss dadakan).
+ */
 public class ChristmasEvent extends GameEvent {
+
+    private static final int START_MONTH = 11;
+    private static final int START_DAY   = 1;
+    private static final int END_MONTH   = 1;
+    private static final int END_DAY     = 1;
+
+    // ── Flag Gerbang Natal ───────────────────────────────────────────────────
+    private boolean pohonHancur = false;
+    private boolean wavePernahDimenangkan = false;
 
     public ChristmasEvent() {
         super(
                 "Christmas Event",
-                Set.of(
-                        DayOfWeek.MONDAY,
-                        DayOfWeek.TUESDAY,
-                        DayOfWeek.WEDNESDAY,
-                        DayOfWeek.THURSDAY,
-                        DayOfWeek.FRIDAY,
-                        DayOfWeek.SATURDAY,
-                        DayOfWeek.SUNDAY
-                ),
-                List.of(
-                        new TimeEvent(LocalTime.MIN, LocalTime.MAX))
+                Set.of(DayOfWeek.values()),
+                List.of(new TimeEvent(LocalTime.MIN, LocalTime.MAX))
         );
     }
-
 
     @Override
     protected boolean isEnabled() {
@@ -46,31 +49,51 @@ public class ChristmasEvent extends GameEvent {
 
     @Override
     protected void onUpdate() {
-
     }
 
     @Override
     public boolean shouldBeRemoved() {
-         return !isActive(2, 2, 3, 1);
+        return !isActive(START_MONTH, START_DAY, END_MONTH, END_DAY);
     }
+
+    // ── Hook Gerbang Natal ───────────────────────────────────────────────────
+
+    /** Dipanggil GerbangNatal saat Pohon Natal hancur: klaim hadiah dikunci. */
+    public void onKristalHancur() {
+        this.pohonHancur = true;
+        broadcast("[Natal] Pohon Natal HANCUR! Pasukan Grinch berhasil merusak Natal. " +
+                  "Lindungi lebih baik lain kali!");
+    }
+
+    /** Dipanggil GerbangNatal saat semua wave berhasil dipertahankan. */
+    public void onKristalSelamat() {
+        this.wavePernahDimenangkan = true;
+        broadcast("[Natal] Pohon Natal SELAMAT! Para pemberani berhasil mengusir pasukan Grinch.");
+    }
+
+    /** Dipanggil GerbangNatal.onStart(): status hadiah dihitung ulang tiap malam. */
+    public void resetHarian() {
+        this.pohonHancur = false;
+        this.wavePernahDimenangkan = false;
+    }
+
+    public boolean isHadiahDikunci() { return pohonHancur; }
+
+    public boolean isWaveSudahMenang() { return wavePernahDimenangkan; }
 
     private boolean isActive(int startMonth, int startDay, int endMonth, int endDay) {
         LocalDate today = LocalDate.now();
         LocalDate start = LocalDate.of(today.getYear(), startMonth, startDay);
         LocalDate end = LocalDate.of(today.getYear(), endMonth, endDay);
 
-        // If event crosses new year (Dec → Jan)
+        // Rentang melewati pergantian tahun (Des -> Jan)
         if (end.isBefore(start)) {
-            // If we are in Jan → event end is next year
             if (today.getMonthValue() == 1) {
                 start = start.minusYears(1);
-            }
-            // If we are in Dec → event end is next year
-            else {
+            } else {
                 end = end.plusYears(1);
             }
         }
-
         return !today.isBefore(start) && !today.isAfter(end);
     }
 }

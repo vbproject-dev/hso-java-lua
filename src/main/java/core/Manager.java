@@ -85,10 +85,11 @@ public class Manager {
     public boolean event_gold_spin = true;
     public boolean event_gem_spin = true;
     public boolean event_christmas = true;
-    public boolean event_natal_monster = true;
     public boolean event_halloween = true;
     public boolean event_malam_suro_ambush = true;
     public boolean event_gerbang_arwah = true;
+    public boolean event_grinch_ambush = true;
+    public boolean event_gerbang_natal = true;
     public boolean event_kemerdekaan = true;
     public boolean event_persimpangan_kematian = true;
     public boolean event_kemerdekaan_gems_pagi = true;
@@ -1397,6 +1398,12 @@ public class Manager {
         }
         if (configMap.containsKey("event_gerbang_arwah")) {
             event_gerbang_arwah = Boolean.parseBoolean(configMap.get("event_gerbang_arwah"));
+        }
+        if (configMap.containsKey("event_grinch_ambush")) {
+            event_grinch_ambush = Boolean.parseBoolean(configMap.get("event_grinch_ambush"));
+        }
+        if (configMap.containsKey("event_gerbang_natal")) {
+            event_gerbang_natal = Boolean.parseBoolean(configMap.get("event_gerbang_natal"));
         }
         if (configMap.containsKey("event_kemerdekaan")) {
             event_kemerdekaan = Boolean.parseBoolean(configMap.get("event_kemerdekaan"));

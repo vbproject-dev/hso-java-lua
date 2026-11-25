@@ -1,0 +1,836 @@
+package game.event.natal;
+
+import game.event.kemerdekaan.PersimpanganState;
+import game.event.kemerdekaan.WaveConfig;
+
+import client.Player;
+import core.Manager;
+import core.Service;
+import game.event.GameEvent;
+import game.event.GameEventManager;
+import game.map.Eff_special_skill;
+import game.map.GameMap;
+import game.map.MapService;
+import game.map.MobInMap;
+import model.map.Vgo;
+import template.MobTemplate;
+
+import java.io.IOException;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.LocalTime;
+import core.Util;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+public class GerbangNatal extends GameEvent {
+
+    // ── Konstanta map ─────────────────────────────────────────────────────────
+    public static final byte  MAP_ID        = 121;
+    public static final byte  ZONE_ID       = 0;
+    private static final short PLAYER_SPAWN_X = (short)(20 * 24);
+    private static final short PLAYER_SPAWN_Y = (short)(20 * 24);
+    private static final int   VILLAGE_MAP   = 1;
+    private static final short VILLAGE_X     = 320;
+    private static final short VILLAGE_Y     = 320;
+
+    // ── Konstanta timing ──────────────────────────────────────────────────────
+    private static final int COUNTDOWN_SEC = 30;  // jeda sebelum wave 1
+    private static final int REST_SEC      = 20;  // jeda antar wave
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    private PersimpanganState state = PersimpanganState.CLOSED;
+    private int timer               = 0;
+    private int currentWaveIndex    = 0;
+
+    /** Hasil akhir event malam ini (null = belum selesai / belum pernah jalan). */
+    public enum Hasil { MENANG, KALAH, WAKTU_HABIS }
+    private Hasil     hasilTerakhir  = null;
+    private LocalDate tanggalSelesai = null;
+    private LocalTime waktuSelesai   = null;
+    private static final DateTimeFormatter JAM_FMT = DateTimeFormatter.ofPattern("HH:mm");
+
+    private final CopyOnWriteArrayList<MobInMap> activeMobs = new CopyOnWriteArrayList<>();
+    private PohonNatalEvent kristal;
+    private long lastKristalDrainTime = 0; // timer drain HP kristal selama boss hidup (tiap 1 detik)
+    private long lastMobMoveTime   = 0; // timer pergerakan mob → kristal (lihat MOB_MOVE_TICK_MS)
+    private final java.util.Set<Player> pohonVisualSent = new java.util.concurrent.CopyOnWriteArraySet<>();
+
+    // ── Konstanta pergerakan mob (logic sama seperti Dungeon.java / "Batu
+    private static final int MOB_MOVE_SPEED    = 32;   // px yang ditempuh tiap tick pergerakan (≈1.3 tile)
+    private static final long MOB_MOVE_TICK_MS = 400;  // interval pergerakan (lebih sering = lebih halus)
+    private static final int MOB_ATTACK_RANGE  = 48;   // px, jarak dari kristal supaya mob dianggap "sampai" & mulai nyerang (2 tile)
+
+    // ── Konstanta skill area boss (dramatis, HP kritis) ──────────────────────
+    private static final int BOSS_WIPE_HP_PCT_1  = 20;   // trigger pertama: HP boss <= 20%
+    private static final int BOSS_WIPE_HP_PCT_2  = 10;   // trigger kedua: HP boss <= 10%
+    private static final long BOSS_WIPE_WARNING_MS = 3000; // jeda peringatan sebelum skill benar2 membunuh (dramatis)
+
+    private boolean bossSkill20Used   = false;
+    private boolean bossSkill10Used   = false;
+    private long    pendingBossWipeAt = 0; // 0 = tidak ada wipe terjadwal; selain itu = timestamp eksekusi
+
+    // ── HP Kristal per wave ────────────────────────────────────────────────────
+    private static final int KRISTAL_HP = 20_000_000;
+
+    private static final int KRISTAL_DRAIN_PER_TICK = 10_000;
+    private static final long KRISTAL_DRAIN_INTERVAL_MS = 2000; // drain HP kristal tiap 2 detik selama boss hidup
+
+    // ── Konfigurasi wave ──────────────────────────────────────────────────────
+    private static final String EVENT_KEY = "GERBANG_NATAL";
+
+    private static final List<WaveConfig> DEFAULT_WAVES = List.of(
+        new WaveConfig(1, (short)241, 2,  3_000_000,  30_000,  5_000, (short)(25*24), (short)(15*24), true),
+        new WaveConfig(2, (short)242, 2,  5_000_000,  50_000,  8_000, (short)(25*24), (short)(15*24), true),
+        new WaveConfig(3, (short)243, 2,  8_000_000,  80_000, 12_000, (short)(25*24), (short)(15*24), true),
+        new WaveConfig(4, (short)244, 2, 12_000_000, 120_000, 16_000, (short)(25*24), (short)(15*24), true),
+        new WaveConfig(5, (short)245, 2, 20_000_000, 200_000, 25_000, (short)(25*24), (short)(15*24), true)
+    );
+
+    private List<WaveConfig> WAVES = DEFAULT_WAVES;
+
+    private static final short[][] SPAWN_POINTS = {
+        {(short) (19 * 24), (short) (3 * 24), 0},   // Utara
+        {(short) (2 * 24),  (short) (20 * 24), 1},  // Barat
+        {(short) (38 * 24), (short) (20 * 24), 2},  // Timur
+    };
+    private static final int SPAWN_FORMATION_WIDTH = 5; // lebar formasi (tile) tegak lurus jalan
+
+    private static final short BOSS_SPAWN_X = PohonNatalEvent.KRISTAL_X;
+    private static final short BOSS_SPAWN_Y = (short) (PohonNatalEvent.KRISTAL_Y - 5 * 24);
+    private static final short BOSS_SPAWN_SPREAD = 2 * 24;
+
+    private static final int   KOIN_DROP_MIN        = 2;   // material natal per mob biasa
+    private static final int   KOIN_DROP_MAX        = 5;
+    private static final int   KOIN_DROP_MIN_BOSS    = 15;  // material natal per mob boss wave
+    private static final int   KOIN_DROP_MAX_BOSS    = 20;
+
+    // ── Constructor ───────────────────────────────────────────────────────────
+    public GerbangNatal() {
+        super(
+            "GERBANG_NATAL",
+            EnumSet.allOf(DayOfWeek.class),
+            List.of(new TimeEvent(LocalTime.of(20,0), LocalTime.of(21, 0)))
+        );
+    }
+
+    // ── GameEvent lifecycle ───────────────────────────────────────────────────
+
+    @Override
+    protected boolean isEnabled() {
+        return Manager.gI().event_gerbang_natal;
+    }
+
+    @Override
+    protected void onStart() {
+        ChristmasEvent christmas = GameEventManager.gI().getEvent(ChristmasEvent.class);
+        if (!isManualOverride() && (christmas == null || christmas.shouldBeRemoved())) {
+            // Gerbang Natal hanya jalan otomatis selama event Natal aktif
+            return;
+        }
+
+        // Event baru dimulai -> hasil & status hadiah kemarin dibersihkan
+        hasilTerakhir  = null;
+        tanggalSelesai = null;
+        waktuSelesai   = null;
+        if (christmas != null) christmas.resetHarian();
+
+        loadWaves();
+
+        state            = PersimpanganState.COUNTDOWN;
+        timer            = COUNTDOWN_SEC;
+        currentWaveIndex = 0;
+        activeMobs.clear();
+        lastKristalDrainTime = 0;
+
+        // Inisialisasi kristal
+        GameMap[] maps = GameMap.getMapById(MAP_ID);
+        if (maps != null && maps.length > ZONE_ID) {
+            GameMap map = maps[ZONE_ID];
+            kristal = new PohonNatalEvent(this, map, KRISTAL_HP);
+            pohonVisualSent.clear();
+            for (Player p : map.players) {
+                try {
+                    kristal.sendPohonFall(p); // spawn + animasi jatuh dari atas
+                    pohonVisualSent.add(p);
+                } catch (IOException ignore) {}
+                sendWeather(p, (byte) 4);
+            }
+        }
+
+        broadcast(
+            "[Natal] DIMULAI! Semua Pemberani, lindungi Pohon Natal!" +
+            " Bergabunglah ke NPC Penjaga Gerbang Natal di desa. Wave dimulai dalam " +
+            COUNTDOWN_SEC + " detik!"
+        );
+    }
+
+    @Override
+    protected void onEnd() {
+        if (state == PersimpanganState.WAVE || state == PersimpanganState.REST
+                || state == PersimpanganState.COUNTDOWN) {
+            // Event selesai sebelum waktunya (misal server jam sudah lewat)
+            catatHasil(Hasil.WAKTU_HABIS);
+            broadcast("[Natal] Waktu habis, event dihentikan.");
+            clearMobsFromMap();
+            teleportAllToVillage();
+        }
+        cleanup();
+    }
+
+    @Override
+    protected void onUpdate() {
+        if (!isActive()) return;
+
+        // Jika event christmas tidak aktif, skip — kecuali sedang di-paksa GM
+        ChristmasEvent christmas = GameEventManager.gI().getEvent(ChristmasEvent.class);
+        if (!isManualOverride() && (christmas == null || christmas.shouldBeRemoved())) return;
+
+        // Kirim visual pohon ke player yang baru masuk map setelah event dimulai
+        if (kristal != null) {
+            GameMap[] maps0 = GameMap.getMapById(MAP_ID);
+            if (maps0 != null && maps0.length > ZONE_ID) {
+                for (Player p : maps0[ZONE_ID].players) {
+                    if (!pohonVisualSent.contains(p)) {
+                        try {
+                            kristal.sendPohonFall(p); // spawn + animasi jatuh dari atas
+                            pohonVisualSent.add(p);
+                        } catch (IOException ignore) {}
+                    }
+                }
+            }
+        }
+
+        switch (state) {
+
+            case COUNTDOWN -> {
+                timer--;
+                if (timer == 15 || timer == 5) {
+                    broadcastToMap("Pasukan Grinch pertama dimulai dalam " + timer + " detik! Siapkan dirimu!");
+                }
+                if (timer <= 0) startWave();
+            }
+
+            case WAVE -> {
+                for (MobInMap mob : activeMobs) {
+                    if (mob.isdie) {
+                        rewardKillers(mob);
+                    }
+                }
+                // Mob yang sudah mati dihapus dari list aktif
+                activeMobs.removeIf(m -> m.isdie);
+
+                if (activeMobs.isEmpty()) {
+                    currentWaveIndex++;
+                    if (currentWaveIndex >= WAVES.size()) {
+                        triggerVictory(christmas);
+                    } else {
+                        startRest();
+                    }
+                }
+
+                moveMobsTowardKristal();
+                checkBossEnrageSkill();
+                drainKristalWhileBossAlive();
+            }
+
+            case REST -> {
+                timer--;
+                if (timer <= 0) startWave();
+            }
+
+            case VICTORY, DEFEAT, CLOSED -> { /* tidak ada update */ }
+        }
+    }
+
+    // ── Konfigurasi wave dari DB ──────────────────────────────────────────────
+    private void loadWaves() {
+        List<WaveConfig> fromDb = WaveConfig.loadFromDB(EVENT_KEY);
+        WAVES = fromDb.isEmpty() ? DEFAULT_WAVES : fromDb;
+    }
+
+    public String adminReloadWaves() {
+        List<WaveConfig> fromDb = WaveConfig.loadFromDB(EVENT_KEY);
+        if (fromDb.isEmpty()) {
+            WAVES = DEFAULT_WAVES;
+            return "Tabel event_wave_config kosong/gagal dibaca untuk '" + EVENT_KEY
+                    + "' — memakai " + DEFAULT_WAVES.size() + " wave default bawaan kode.";
+        }
+        WAVES = fromDb;
+        return "Berhasil reload " + WAVES.size() + " wave dari database untuk '" + EVENT_KEY + "'.";
+    }
+
+    // ── Transisi state ────────────────────────────────────────────────────────
+
+    private void startWave() {
+        if (currentWaveIndex >= WAVES.size()) return;
+
+        WaveConfig cfg = WAVES.get(currentWaveIndex);
+        state = PersimpanganState.WAVE;
+        activeMobs.clear();
+
+        if (cfg.isBossWave) {
+            bossSkill20Used  = false;
+            bossSkill10Used  = false;
+            pendingBossWipeAt = 0;
+        }
+
+        GameMap[] maps = GameMap.getMapById(MAP_ID);
+        if (maps == null || maps.length <= ZONE_ID) return;
+        GameMap map = maps[ZONE_ID];
+
+        MobTemplate tpl = MobTemplate.getMob(cfg.mobTemplateId);
+        if (tpl == null) {
+            log.error("[GerbangNatal] Wave {} gagal start: mob_template_id={} "
+                    + "tidak ditemukan di tabel `monster_template`. Cek data mob-nya.",
+                    cfg.waveNumber, cfg.mobTemplateId);
+            broadcastToMap("[Natal] ERROR: Wave " + cfg.waveNumber
+                    + " gagal dimulai (mob_template_id=" + cfg.mobTemplateId
+                    + " belum terdaftar). Hubungi admin.");
+            return;
+        }
+
+        int numPoints = SPAWN_POINTS.length;
+        int[] pointLocalIdx = new int[numPoints];
+
+        for (int i = 0; i < cfg.mobCount; i++) {
+            short mobX, mobY;
+
+            if (cfg.isBossWave) {
+
+                mobX = (short) (BOSS_SPAWN_X + i * BOSS_SPAWN_SPREAD);
+                mobY = BOSS_SPAWN_Y;
+            } else {
+                int group = i % numPoints;
+                int localIdx = pointLocalIdx[group]++;
+                short[] sp = SPAWN_POINTS[group];
+                int baseX = sp[0], baseY = sp[1], orientation = sp[2];
+                int row = localIdx / SPAWN_FORMATION_WIDTH;   // makin jauh dari gerbang
+                int col = localIdx % SPAWN_FORMATION_WIDTH;   // posisi melintang jalan
+                int lateral = (col - SPAWN_FORMATION_WIDTH / 2) * 24;
+
+                switch (orientation) {
+                    case 0 -> { mobX = (short) (baseX + lateral); mobY = (short) (baseY - row * 24); }
+                    case 1 -> { mobY = (short) (baseY + lateral); mobX = (short) (baseX - row * 24); }
+                    default -> { mobY = (short) (baseY + lateral); mobX = (short) (baseX + row * 24); }
+                }
+            }
+
+            MobInMap mob = new MobInMap();
+            // Base 20_000, offset 10_000 per wave -> muat sampai 10.000 mob per
+            // wave tanpa tabrakan ID (mobCount lama cuma disediakan slot 100).
+            mob.objectId       = 20_000 + (currentWaveIndex * 10_000) + i;
+            mob.template       = tpl;
+            mob.name           = cfg.isBossWave ? "BOSS " + tpl.name : tpl.name;
+            mob.level          = tpl.level;
+            mob.hp             = cfg.mobHp;
+            mob.maxHp          = cfg.mobHp;
+            mob.x              = mobX;
+            mob.y              = mobY;
+            mob.map_id         = MAP_ID;
+            mob.zone_id        = ZONE_ID;
+            mob.setBaseDamage(cfg.mobDamage);
+            mob.setBaseDefense(cfg.mobDef);
+            mob.setBoss(cfg.isBossWave);
+            mob.is_boss_active = true;
+            mob.isdie          = false;
+            mob.isATK          = cfg.isBossWave;
+
+            map.Boss_entrys.add(mob);
+            activeMobs.add(mob);
+        }
+
+        String label = cfg.isBossWave
+            ? "BOSS WAVE! " + cfg.mobCount + " bos menyerang Pohon Natal!"
+            : "Wave " + cfg.waveNumber + "/" + WAVES.size() +
+              " — " + cfg.mobCount + " monster menyerang!";
+
+        broadcastToMap("[Natal] " + label + " Lindungi Pohon Natal!");
+    }
+
+    private void startRest() {
+        state = PersimpanganState.REST;
+        timer = REST_SEC;
+        clearMobsFromMap();
+
+        broadcastToMap(
+            "[Natal] Wave selesai! " +
+            "Wave " + (currentWaveIndex + 1) + "/" + WAVES.size() +
+            " dimulai dalam " + REST_SEC + " detik!"
+        );
+    }
+
+    // ── Akhir event ───────────────────────────────────────────────────────────
+    public void onKristalHancur() throws IOException {
+        if (state == PersimpanganState.DEFEAT) return;
+        state = PersimpanganState.DEFEAT;
+        clearMobsFromMap();
+        catatHasil(Hasil.KALAH);
+
+        // Kunci hadiah di event christmas
+        ChristmasEvent christmas = GameEventManager.gI().getEvent(ChristmasEvent.class);
+        if (christmas != null) christmas.onKristalHancur();
+        umumkanSelesai(Hasil.KALAH, 5);
+
+        // Teleport semua player keluar setelah 5 detik
+        new Thread(() -> {
+            try { Thread.sleep(5_000); } catch (InterruptedException ignore) {}
+            teleportAllToVillage();
+            cleanup();
+        }).start();
+    }
+
+    private void triggerVictory(ChristmasEvent christmas) {
+        state = PersimpanganState.VICTORY;
+        clearMobsFromMap();
+        catatHasil(Hasil.MENANG);
+
+        // Buka hadiah Gerbang Natal untuk semua player
+        if (christmas != null) christmas.onKristalSelamat();
+        umumkanSelesai(Hasil.MENANG, 10);
+
+        // Teleport semua player pulang setelah 10 detik
+        new Thread(() -> {
+            try { Thread.sleep(10_000); } catch (InterruptedException ignore) {}
+            teleportAllToVillage();
+            cleanup();
+        }).start();
+    }
+
+    // ── Status & pengumuman hasil event ───────────────────────────────────────
+
+    private void catatHasil(Hasil hasil) {
+        hasilTerakhir  = hasil;
+        tanggalSelesai = LocalDate.now();
+        waktuSelesai   = LocalTime.now();
+    }
+
+    /** Jam selesai jadwal otomatis (mis. 21:00), atau null kalau tidak ada. */
+    private LocalTime jadwalSelesai() {
+        List<TimeEvent> te = getTimeEvents();
+        return (te == null || te.isEmpty()) ? null : te.get(0).end();
+    }
+
+    private LocalTime jadwalMulai() {
+        List<TimeEvent> te = getTimeEvents();
+        return (te == null || te.isEmpty()) ? null : te.get(0).start();
+    }
+
+    /** Teks jadwal, mis. "20:00 - 21:00" (selalu sinkron dengan konstruktor). */
+    public String getJadwalText() {
+        LocalTime a = jadwalMulai(), b = jadwalSelesai();
+        return (a == null || b == null) ? "-" : a.format(JAM_FMT) + " - " + b.format(JAM_FMT);
+    }
+
+    /**
+     * Umumkan hasil ke SELURUH server (supaya player yang masih di desa tahu
+     * event sudah selesai & tidak perlu masuk lagi) dan ke player di arena.
+     */
+    private void umumkanSelesai(Hasil hasil, int detikPulang) {
+        String hasilTxt = (hasil == Hasil.MENANG)
+                ? "Pohon Natal SELAMAT, para pemberani menang!"
+                : "Pohon Natal HANCUR.";
+
+        LocalTime akhir = jadwalSelesai();
+        boolean lebihCepat = !isManualOverride() && akhir != null && LocalTime.now().isBefore(akhir);
+
+        StringBuilder sb = new StringBuilder("[Gerbang Natal] ");
+        sb.append(lebihCepat ? "Event malam ini SELESAI LEBIH CEPAT dari jadwal. "
+                             : "Event malam ini SELESAI. ");
+        sb.append(hasilTxt);
+        if (!isManualOverride() && jadwalMulai() != null) {
+            sb.append(" Gerbang Natal dibuka lagi besok pukul ")
+              .append(jadwalMulai().format(JAM_FMT)).append(" WIB.");
+        }
+        broadcast(sb.toString());
+
+        broadcastToMap("[Natal] Event selesai! " + hasilTxt
+                + " Kamu akan dipulangkan ke desa dalam " + detikPulang + " detik.");
+    }
+
+    /** TRUE kalau player boleh masuk arena sekarang (event benar-benar sedang berjalan). */
+    public boolean canEnter() {
+        return isActive() && (state == PersimpanganState.COUNTDOWN
+                || state == PersimpanganState.WAVE
+                || state == PersimpanganState.REST);
+    }
+
+    /**
+     * Ringkasan hasil event HARI INI untuk ditampilkan di NPC, atau null kalau
+     * belum ada hasil hari ini. Contoh: "Pohon Natal SELAMAT (selesai 20:42)".
+     */
+    public String getRingkasanHasil() {
+        if (hasilTerakhir == null || !LocalDate.now().equals(tanggalSelesai)) return null;
+        String jam = (waktuSelesai != null) ? " (selesai " + waktuSelesai.format(JAM_FMT) + ")" : "";
+        return switch (hasilTerakhir) {
+            case MENANG      -> "Pohon Natal SELAMAT" + jam;
+            case KALAH       -> "Pohon Natal HANCUR" + jam;
+            case WAKTU_HABIS -> "Waktu habis, event dihentikan" + jam;
+        };
+    }
+
+    /** Teks "dibuka lagi" untuk NPC, mis. "besok pukul 20:00 WIB". */
+    public String getJadwalBerikutnyaText() {
+        return jadwalMulai() == null ? "sesuai jadwal" : "besok pukul " + jadwalMulai().format(JAM_FMT) + " WIB";
+    }
+
+    // ── Helper ────────────────────────────────────────────────────────────────
+    private void teleportAllToVillage() {
+        GameMap[] maps = GameMap.getMapById(MAP_ID);
+        if (maps == null || maps.length <= ZONE_ID) return;
+        GameMap map = maps[ZONE_ID];
+
+        for (Player p : new CopyOnWriteArrayList<>(map.players)) {
+            sendWeather(p, (byte) 0); // matikan cuaca sebelum player pindah map
+            try {
+                p.changeMap(p, Vgo.create(p, VILLAGE_MAP, VILLAGE_X, VILLAGE_Y));
+            } catch (IOException ignore) {}
+        }
+    }
+
+    private void clearMobsFromMap() {
+        GameMap[] maps = GameMap.getMapById(MAP_ID);
+        if (maps == null || maps.length <= ZONE_ID) return;
+        GameMap map = maps[ZONE_ID];
+
+        for (MobInMap mob : activeMobs) {
+            mob.isdie          = true;
+            mob.is_boss_active = false;
+            map.Boss_entrys.remove(mob);
+        }
+        activeMobs.clear();
+    }
+
+    /**
+     * Broadcast ke semua player yang sedang ada di MAP_ID (bukan server-wide).
+     */
+    private void broadcastToMap(String msg) {
+        GameMap[] maps = GameMap.getMapById(MAP_ID);
+        if (maps == null || maps.length <= ZONE_ID) return;
+        GameMap map = maps[ZONE_ID];
+
+        for (Player p : map.players) {
+            try {
+                Service.send_notice_nobox_white(p.conn, msg);
+            } catch (IOException ignore) {}
+        }
+    }
+
+    // ── Pergerakan mob menuju kristal ────────────────────────────────────────
+    private void moveMobsTowardKristal() {
+        if (kristal == null || kristal.isdie || activeMobs.isEmpty()) return;
+
+        long now = System.currentTimeMillis();
+        if (now - lastMobMoveTime < MOB_MOVE_TICK_MS) return;
+        lastMobMoveTime = now;
+
+        for (MobInMap mob : activeMobs) {
+
+            if (mob.isdie || isMobArrivedAtKristal(mob)) continue;
+
+            double dx = kristal.x - mob.x;
+            double dy = kristal.y - mob.y;
+            double dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < 0.001) continue; // sudah persis di titik yang sama
+
+            double step = Math.min(MOB_MOVE_SPEED, dist);
+            mob.x = (short) Math.round(mob.x + (dx / dist) * step);
+            mob.y = (short) Math.round(mob.y + (dy / dist) * step);
+
+            broadcastMobPosition(mob);
+        }
+    }
+
+    private void drainKristalWhileBossAlive() {
+        if (kristal == null || kristal.isdie || activeMobs.isEmpty()) return;
+
+        long now = System.currentTimeMillis();
+        if (now - lastKristalDrainTime < KRISTAL_DRAIN_INTERVAL_MS) return;
+        lastKristalDrainTime = now;
+
+        MobInMap boss = findActiveBoss();
+        if (boss == null) return; // tidak ada boss hidup -> tidak ada drain
+
+        int dmg = Math.min(KRISTAL_DRAIN_PER_TICK, kristal.hp);
+        kristal.hp -= dmg;
+
+        List<MobInMap> attackers = new ArrayList<>();
+        for (MobInMap m : activeMobs) {
+            if (!m.isdie && isMobArrivedAtKristal(m)) attackers.add(m);
+        }
+        if (!attackers.isEmpty()) {
+            int share = Math.max(1, dmg / attackers.size());
+            for (MobInMap attacker : attackers) {
+                sendMobAttackKristalEffect(attacker, share, kristal.hp);
+            }
+        }
+
+        if (kristal.hp <= 0) {
+            kristal.setDie(kristal.gameMap, boss); // trigger DEFEAT manual, sama seperti attack()
+        } else {
+            kristal.broadcastHp();
+        }
+    }
+
+    private void sendMobAttackKristalEffect(MobInMap mob, int dame, int kristalHpAfter) {
+        if (kristal == null || kristal.gameMap == null) return;
+        try {
+            client.io.Message m = new client.io.Message(10);
+            m.writer().writeByte(1);
+            m.writer().writeShort(mob.objectId);
+            m.writer().writeInt(mob.hp);
+            m.writer().writeByte(2);
+            m.writer().writeByte(1);
+            m.writer().writeShort(PohonNatalEvent.POHON_VISUAL_ID);
+            m.writer().writeInt(dame);
+            m.writer().writeInt(kristalHpAfter);
+            m.writer().writeByte(6); // id skill mob, sama seperti Dungeon.java
+            m.writer().writeByte(0);
+            for (Player p : kristal.gameMap.players) {
+                p.conn.addmsg(m);
+            }
+            m.cleanup();
+        } catch (IOException ignore) {}
+    }
+
+    /** TRUE kalau mob sudah cukup dekat kristal untuk mulai menyerang (berhenti jalan). */
+    private boolean isMobArrivedAtKristal(MobInMap mob) {
+        if (kristal == null) return false;
+        long dx = kristal.x - mob.x;
+        long dy = kristal.y - mob.y;
+        return (dx * dx + dy * dy) <= (long) MOB_ATTACK_RANGE * MOB_ATTACK_RANGE;
+    }
+
+    /** Kirim paket posisi terbaru mob ke semua player di map, supaya kelihatan jalan di client. */
+    private void broadcastMobPosition(MobInMap mob) {
+        if (kristal == null || kristal.gameMap == null) return;
+        client.io.Message m = new client.io.Message(4);
+        try {
+            m.writer().writeByte(1);
+            m.writer().writeShort(mob.template.mob_id);
+            m.writer().writeShort(mob.objectId);
+            m.writer().writeShort(mob.x);
+            m.writer().writeShort(mob.y);
+            m.writer().writeByte(-1);
+            for (Player p : kristal.gameMap.players) {
+                p.conn.addmsg(m);
+            }
+        } catch (IOException ignore) {
+        } finally {
+            try { m.cleanup(); } catch (IOException ignore) {}
+        }
+    }
+
+    // ── Skill area boss (dramatis) ────────────────────────────────────────────
+    private void checkBossEnrageSkill() {
+        if (kristal == null || kristal.gameMap == null) return;
+
+        long now = System.currentTimeMillis();
+
+        // Fase eksekusi: peringatan sudah lewat, waktunya benar-benar membunuh semua.
+        if (pendingBossWipeAt != 0) {
+            if (now >= pendingBossWipeAt) {
+                pendingBossWipeAt = 0;
+                executeBossWipe(findActiveBoss());
+            }
+            return; // selama masih menunggu peringatan, jangan cek threshold lain dulu
+        }
+
+        MobInMap boss = findActiveBoss();
+        if (boss == null || boss.isdie) return;
+
+        int maxHp = boss.getMaxHP();
+        if (maxHp <= 0) return;
+        int hpPct = (int) (100L * boss.hp / maxHp);
+
+        if (!bossSkill20Used && hpPct <= BOSS_WIPE_HP_PCT_1) {
+            bossSkill20Used = true;
+            scheduleBossWipeWarning(BOSS_WIPE_HP_PCT_1);
+        } else if (!bossSkill10Used && hpPct <= BOSS_WIPE_HP_PCT_2) {
+            bossSkill10Used = true;
+            scheduleBossWipeWarning(BOSS_WIPE_HP_PCT_2);
+        }
+    }
+
+    private MobInMap findActiveBoss() {
+        for (MobInMap m : activeMobs) {
+            if (!m.isdie && m.isBoss()) return m;
+        }
+        return null;
+    }
+
+    private void scheduleBossWipeWarning(int hpPercentTrigger) {
+        pendingBossWipeAt = System.currentTimeMillis() + BOSS_WIPE_WARNING_MS;
+        broadcastToMap(
+            "☠ BOSS MURKA! HP tersisa " + hpPercentTrigger + "%! " +
+            "Serangan Pemusnah akan menghantam SELURUH medan pertempuran dalam " +
+            (BOSS_WIPE_WARNING_MS / 1000) + " detik — BERSIAP!!"
+        );
+    }
+
+    private static final int BOSS_WIPE_BURN_EFF_MS = 3000;
+
+    private void executeBossWipe(MobInMap boss) {
+        if (kristal == null || kristal.gameMap == null) return;
+        GameMap map = kristal.gameMap;
+        template.MainObject caster = (boss != null) ? boss : kristal;
+
+        broadcastToMap("💥 SERANGAN PEMUSNAH BOSS MENGHANTAM SELURUH MEDAN PERTEMPURAN!");
+
+        // Snapshot semua player di map SEKARANG (di main thread) — dipakai
+        // baik buat daftar target yang dibunuh maupun daftar penerima
+        // broadcast animasi di background thread nanti.
+        List<Player> mapSnapshot = new java.util.ArrayList<>(map.players);
+
+        List<Player> targets = new java.util.ArrayList<>();
+        for (Player p : mapSnapshot) {
+            if (p == null || p.isdie || p.conn == null) continue;
+            if (p.getEffectMedal(template.StrucEff.NgocKhaiHoan) != null) continue; // medali anti-mati tetap dihormati
+            targets.add(p);
+        }
+        if (targets.isEmpty()) return;
+
+        for (Player p : targets) {
+            try {
+                p.hp = 0;
+                p.setDie(map, caster);
+                MapService.Player_Die(map, p, caster, true);
+                Eff_special_skill.send_eff_Vip(p, 13, BOSS_WIPE_BURN_EFF_MS, false);
+                p.addEffectMedal(template.StrucEff.BongLua, 0,
+                        System.currentTimeMillis() + BOSS_WIPE_BURN_EFF_MS);
+            } catch (Exception ignore) {}
+        }
+
+        // Broadcast animasi kematian ke SEMUA player (pakai snapshot, bukan
+        // map.players langsung) di background thread — biar tidak nge-block
+        // game tick thread walau player-nya banyak.
+        new Thread(() -> {
+            for (Player p : targets) {
+                try {
+                    // Opcode 9 (Fire_Mob) — animasi skill ke player yang jadi target.
+                    client.io.Message m = new client.io.Message(9);
+                    m.writer().writeShort(caster.objectId);
+                    m.writer().writeByte(14); // index 14 = skill area attack (render animasi penuh)
+                    m.writer().writeByte(1);
+                    m.writer().writeShort(p.objectId);
+                    m.writer().writeInt(0);   // damage ditampilkan 0 karena ini instant-kill, bukan damage biasa
+                    m.writer().writeInt(0);   // hp target setelah kena = 0 (sudah di-kill di atas)
+                    m.writer().writeByte(1);
+                    m.writer().writeByte(0);
+                    m.writer().writeInt(0);
+                    m.writer().writeInt(caster.hp);
+                    m.writer().writeInt(0);
+                    m.writer().writeByte(11);
+                    m.writer().writeInt(0);
+
+                    for (Player p0 : mapSnapshot) {
+                        if (p0 == null || p0.conn == null || !p0.conn.connected) continue;
+                        p0.conn.addmsg(m);
+                    }
+                    m.cleanup();
+                } catch (Exception ignore) {}
+            }
+        }, "GerbangNatal-BossWipe-Broadcast").start();
+    }
+
+    private void rewardKillers(MobInMap mob) {
+        if (mob.top_dame.isEmpty()) return;
+
+        GameMap[] maps = GameMap.getMapById(MAP_ID);
+        if (maps == null || maps.length <= ZONE_ID) return;
+        GameMap map = maps[ZONE_ID];
+
+        int min = mob.isBoss() ? KOIN_DROP_MIN_BOSS : KOIN_DROP_MIN;
+        int max = mob.isBoss() ? KOIN_DROP_MAX_BOSS : KOIN_DROP_MAX;
+
+        for (Player p : new CopyOnWriteArrayList<>(map.players)) {
+            if (!mob.top_dame.containsKey(p.name)) continue;
+
+            short qty = (short) Util.nextInt(min, max);
+            p.item.add_item_bag47(GrinchAmbush.TOKEN_ID, qty, GrinchAmbush.ITEM_CAT_MATERIAL);
+
+            try {
+                p.item.charInventory(7);
+                Service.Show_open_box_notice_item(
+                    p, "Kamu Mendapatkan",
+                    new short[]{GrinchAmbush.TOKEN_ID},
+                    new int[]{qty},
+                    new short[]{GrinchAmbush.ITEM_CAT_MATERIAL}
+                );
+            } catch (IOException ignore) {}
+        }
+    }
+
+    private void cleanup() {
+        state = PersimpanganState.CLOSED;
+        if (kristal != null) {
+            // FIX: kristal sudah tidak pernah didaftarkan ke Boss_entrys (lihat
+            // onStart()), jadi tidak perlu di-remove dari sana lagi di sini.
+            for (Player p : pohonVisualSent) {
+                try { kristal.despawnPohonVisual(p); } catch (IOException ignore) {}
+            }
+        }
+        kristal = null;
+        activeMobs.clear();
+        pohonVisualSent.clear();
+    }
+
+    // ── Getter publik ─────────────────────────────────────────────────────────
+    public PersimpanganState getState()       { return state; }
+    public PohonNatalEvent      getKristal()     { return kristal; }
+    public int               getCurrentWave() { return currentWaveIndex + 1; }
+    public int               getTotalWaves()  { return WAVES.size(); }
+
+    /** Dipakai MessageHandler untuk cek apakah efek cuaca map event ini harus nyala. */
+    public boolean isRunning() { return state != PersimpanganState.CLOSED; }
+
+    public String adminForceStart() {
+        if (isRunning() || isActive()) {
+            return "Gerbang Natal sedang berjalan (wave " + getCurrentWave()
+                    + "/" + getTotalWaves() + "), tidak bisa dimulai lagi.";
+        }
+        boolean ok = forceStart();
+        return ok
+                ? "Gerbang Natal berhasil diaktifkan manual!"
+                : "Gagal mengaktifkan Gerbang Natal.";
+    }
+
+    /**
+     * Hentikan paksa event ini kalau sedang berjalan lewat trigger manual GM.
+     * Tidak berpengaruh kalau event sedang berjalan lewat jadwal otomatis
+     * biasa (gunakan itu untuk membiarkannya selesai secara natural).
+     *
+     * @return pesan status untuk ditampilkan ke GM.
+     */
+    public String adminForceEnd() {
+        if (!isManualOverride()) {
+            return "Gerbang Natal tidak sedang berjalan secara manual.";
+        }
+        boolean ok = forceEnd();
+        return ok
+                ? "Gerbang Natal telah dihentikan paksa."
+                : "Gagal menghentikan Gerbang Natal.";
+    }
+
+    /**
+     * Kirim / matikan efek cuaca ambient map event ini (Gerbang Natal) ke satu player.
+     * Format packet sama seperti weather map 48 (lihat MessageHandler case 12).
+     * type=4 -> nyala (sama seperti dungeon 48), type=0 -> matikan.
+     * TODO: konfirmasi ke tim client apakah id 0 memang berarti "no weather".
+     */
+    private void sendWeather(client.Player p, byte type) {
+        try {
+            client.io.Message mw = new client.io.Message(76);
+            mw.writer().writeByte(type);
+            mw.writer().writeShort(-1);
+            mw.writer().writeShort(-1);
+            p.conn.addmsg(mw);
+            mw.cleanup();
+        } catch (IOException ignore) {}
+    }
+}
