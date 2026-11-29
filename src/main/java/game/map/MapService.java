@@ -2690,11 +2690,14 @@ public class MapService {
                     int n2 = Short.toUnsignedInt(n3);
 
                     if (n3 >= 10_000) {
-                        PlayerBot bot = AiManager.getInstance().get(n2);
-                        if (bot != null) {
-                           bot.takeDamage(gameMap, conn.p, index_skill, _skill, type);
-                            continue;
-                        }
+
+                            Match match = MobaManager.getInstance().getMatch(conn.p);
+                            if (match != null) {
+                                var guard = match.getGuard(n2);
+                                if (guard != null) {
+                                    guard.takeDamage(gameMap, conn.p, index_skill, _skill, type);
+                                }
+                            }
                     }
 
                     Player p_target;

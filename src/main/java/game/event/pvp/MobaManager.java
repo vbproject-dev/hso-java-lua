@@ -84,9 +84,6 @@ public class MobaManager {
     private void createMatch() {
         if (queue.size() < MATCH_SIZE) return;
 
-        MapData mapData = MapManager.getInstance().getMapData(122);
-        if (mapData == null) return;
-
         List<Player> players = new ArrayList<>(MATCH_SIZE);
 
         for (int i = 0; i < MATCH_SIZE; i++) {

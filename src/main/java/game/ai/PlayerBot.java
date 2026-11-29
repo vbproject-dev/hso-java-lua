@@ -6,6 +6,10 @@ import client.io.Message;
 import core.Manager;
 import core.Service;
 import core.Util;
+import game.event.pvp.Building;
+import game.event.pvp.Lane;
+import game.event.pvp.Match;
+import game.event.pvp.Team;
 import game.guild.Guild;
 import game.map.GameMap;
 import game.map.MapService;
@@ -25,6 +29,7 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 
 @Slf4j
@@ -49,10 +54,57 @@ public class PlayerBot extends MainObject {
     private GameMap map;
 
     private int[] fashion;
+    private Consumer<MainObject> onDie;
+
+
+    private Team team;
+    private Lane lane;
+    private int[][] waypoints;
+    private int waypointIndex;
+    private float posX, posY;
+    private long lastTick, lastAttack, lastSync;
+
+    private static final float SPEED = 130f;        // pixels per second
+    private static final int ATTACK_RANGE = 60;
+    private static final long ATTACK_DELAY = 1000;  // ms
+    private static final long SYNC_INTERVAL = 250;
+
 
     public PlayerBot(int id) {
         setup(id);
     }
+
+    private PlayerBot(PlayerBot src, int newObjectId) {
+        this.data = src.data;
+        this.clazz = src.clazz;
+        this.level = src.level;
+        this.skills = src.skills;
+        this.fashion = src.fashion;
+        this.guild = src.guild;
+        this.pets = src.pets;
+        this.map = src.map;
+        this.map_id = src.map_id;
+        this.zone_id = src.zone_id;
+        this.hairId = src.hairId;
+        this.maskId = src.maskId;
+        this.cloakId = src.cloakId;
+        this.weaponId = src.weaponId;
+        this.wingId = src.wingId;
+        this.titleId = src.titleId;
+        this.objectId = newObjectId;
+        this.effectDefault = new ArrayList<>();
+        this.maxHp = src.maxHp;
+        this.hp = src.maxHp;
+        this.maxMp = src.maxMp;
+        this.mp = src.maxMp;
+        this.isdie = false;
+        initial();
+    }
+
+    public PlayerBot cloneAs(int newObjectId) {
+        return new PlayerBot(this, newObjectId);
+    }
+
 
     public static PlayerBot copyFrom(Player player) {
         PlayerBot playerBot = new PlayerBot(player.objectId);
@@ -85,16 +137,30 @@ public class PlayerBot extends MainObject {
         pets = new ArrayList<>();
         objectId = 10_000 + id;
         effectDefault = new ArrayList<>();
+        skills = Manager.gI().getSkillByClazz(clazz);
 
     }
 
     public void initial() {
-        loadSkill();
+        skills = Manager.gI().getSkillByClazz(clazz);
         maxHp = getMaxHP();
         hp = maxHp;
         maxMp = getMaxMP();
         mp = maxMp;
         isdie = false;
+    }
+
+    public void startLane(Team team, Lane lane, int spawnX, int spawnY) {
+        this.team = team;
+        this.lane = lane;
+        this.typepk = team.getType().getFlag();
+        this.waypoints = lane.getMinionPath(team.getType());
+        this.waypointIndex = 1;
+        this.x = (short) spawnX;
+        this.y = (short) spawnY;
+        this.posX = spawnX;
+        this.posY = spawnY;
+        this.lastTick = System.currentTimeMillis();
     }
 
     private int getPoint(int i) {
@@ -743,6 +809,10 @@ public class PlayerBot extends MainObject {
         if (hp <= 0) {
             setDie(map, hitter);
             sendDie(hitter);
+
+            if (onDie != null) {
+                onDie.accept(hitter);
+            }
         }
 
         if (hitter instanceof Player p) {
@@ -751,7 +821,7 @@ public class PlayerBot extends MainObject {
 
     }
 
-    private void sendDie(MainObject hitter) throws IOException {
+    private void sendDie(MainObject hitter) {
         map.broadcast(player -> {
             try {
                 Message m = new Message(41);
@@ -814,17 +884,17 @@ public class PlayerBot extends MainObject {
             m.writer().writeByte(data.getBody()[2]);
             m.writer().writeShort(data.getLevel());
             m.writer().writeInt(hp);
-            m.writer().writeInt(maxMp);
-            m.writer().writeByte(0);
+            m.writer().writeInt(maxHp);
+            m.writer().writeByte(typepk);
             m.writer().writeShort(0); // Point PK
 
             m.writer().writeByte(parts.size());
             for (PlayerPart wear : parts) {
                 m.writer().writeByte(wear.getType());
                 m.writer().writeByte(wear.getPart());
-                // GEM SIZE TOTAL 12 EQUIPMENT, EACH EQUIPMENT HAS 3 SLOT GEM
+
                 m.writer().writeByte(3);
-                // ARRAY INDEX
+
                 m.writer().writeShort(-1);
                 m.writer().writeShort(-1);
                 m.writer().writeShort(-1);
@@ -860,14 +930,10 @@ public class PlayerBot extends MainObject {
                 m.writer().writeByte(pet.nframe);
             }
 
-            //FASHION
+
             m.writer().writeByte(fashion.length);
             for (int value : fashion) {
-                // Sama seperti fix di Clone.send_in4() / MobAi.send_in4(): elemen fashion
-                // harus byte buat client versi lama (< 280), short buat versi baru.
-                // Sebelumnya selalu ditulis short, jadi client lama (< 280) bakal misalign
-                // baca field2 setelah ini (mount/mask/cloak/weapon/wing/hair/dll) kalau
-                // bot punya fashion aktif.
+
                 if (notify.conn.version < 280) {
                     m.writer().writeByte(value);
                 } else {
@@ -916,6 +982,61 @@ public class PlayerBot extends MainObject {
 
         }
 
+    }
+
+    public void updateAI() {
+        if (isdie || team == null || waypoints == null) return;
+
+        long now = System.currentTimeMillis();
+        float dt = Math.min((now - lastTick) / 1000f, 1f);
+        lastTick = now;
+
+        Match match = team.getMatch();
+
+
+        Building target = match.getNextBuilding(team, lane);
+        if (target != null) {
+            float dx = target.x - posX;
+            float dy = target.y - posY;
+            if (dx * dx + dy * dy <= ATTACK_RANGE * ATTACK_RANGE) {
+                if (now - lastAttack >= ATTACK_DELAY) {
+                    lastAttack = now;
+                    try {
+                        MainObject.attack(map, this, target, 0, skills[0].mLvSkill[1], 2);
+                    } catch (Exception ignore) {
+
+                    }
+                }
+                return;
+            }
+        }
+
+        // 2. Otherwise walk along the lane
+        int[] wp = waypoints[waypointIndex];
+        float dx = wp[0] - posX;
+        float dy = wp[1] - posY;
+        float dist = (float) Math.sqrt(dx * dx + dy * dy);
+        float step = SPEED * dt;
+        boolean moved = false;
+
+        if (dist <= step) {
+            if (dist > 0) moved = true;
+            posX = wp[0];
+            posY = wp[1];
+            if (waypointIndex < waypoints.length - 1) waypointIndex++;
+        } else {
+            posX += dx / dist * step;
+            posY += dy / dist * step;
+            moved = true;
+        }
+
+        x = (short) posX;
+        y = (short) posY;
+
+        if (moved && now - lastSync >= SYNC_INTERVAL) {
+            lastSync = now;
+            match.forEachPlayer(this::move);
+        }
     }
 
 }

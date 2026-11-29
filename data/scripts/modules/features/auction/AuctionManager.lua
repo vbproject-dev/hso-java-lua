@@ -30,7 +30,8 @@ local AuctionManager  = {
     BLACKLIST = {},
     MIN_LEVEL = 250,
     REGISTER_TAX = 1,
-    MIN_PRICE = { 25000, 25000, 25000, 25000, 50000, 100000 }
+    MIN_PRICE = { 25000, 25000, 25000, 25000, 50000, 100000 },
+    EXPIRED_DAYS = 7,
 }
 
 AuctionManager.STATUS = {
@@ -66,6 +67,7 @@ function AuctionManager.load(cfg)
         AuctionManager.MIN_LEVEL = (cfg.minlevel or AuctionManager.MIN_LEVEL)
         AuctionManager.REGISTER_TAX = (cfg.registertax or AuctionManager.REGISTER_TAX)
         AuctionManager.MIN_PRICE = cfg.minprice or AuctionManager.MIN_PRICE
+        AuctionManager.EXPIRED_DAYS = cfg.expired_days or AuctionManager.EXPIRED_DAYS
         for _, id in ipairs(cfg.blacklist or {}) do
             AuctionManager.BLACKLIST[id] = true
         end
@@ -161,7 +163,7 @@ function AuctionManager.registerItem(session, item, price, quantity)
         item_category = 3,
         price = price,
         quantity = quantity or 1,
-        days = 7,
+        days = AuctionManager.EXPIRED_DAYS,
         status = AuctionManager.STATUS.ONSALE,
         created_at = os.date("%Y-%m-%d %H:%M:%S"),
         item_info = {

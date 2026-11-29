@@ -13,7 +13,7 @@ public class Moba extends GameEvent {
 
     public Moba() {
         super("MOBA", EnumSet.allOf(DayOfWeek.class),
-                List.of(new TimeEvent(LocalTime.of(1, 0), LocalTime.of(17, 59)))
+                List.of(new TimeEvent(LocalTime.of(0, 0), LocalTime.of(23, 59)))
         );
     }
 
@@ -31,13 +31,13 @@ public class Moba extends GameEvent {
     @Override
     protected void onStart() {
         MobaManager.getInstance().setOpen(true);
-        broadcast("Moba telah buka");
+        broadcast("Moba telah dibuka");
     }
 
     @Override
     protected void onEnd() {
         MobaManager.getInstance().setOpen(false);
-        broadcast("Moba telah ditutup ");
+        broadcast("Moba telah ditutup");
     }
 
     @Override

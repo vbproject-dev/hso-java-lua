@@ -22,6 +22,7 @@ import game.event.kemerdekaan.PersimpanganKematian;
 import game.event.halloween.HalloweenEvent;
 import game.event.halloween.GerbangArwah;
 import game.event.halloween.KristalArwahEvent;
+import game.event.pvp.Match;
 import game.event.pvp.MobaManager;
 import game.guild.GuildService;
 import game.pvp.PvpManager;
@@ -515,15 +516,10 @@ public class MessageHandler {
             case 5: {
                 // int id = Short.toUnsignedInt(m.reader().readShort());
                 int id = m.reader().readShort();
+
+
                 if (id < 0) {
-                    // Dulu cuma id >= -1000 yg dicek di sini. Padahal counter mob/clone
-                    // (Manager.get_index_mob_new()) turun bebas dari -20 sampai -5000
-                    // sebelum wrap balik ke -20. Jadi objectId clone/mob yg kebetulan
-                    // < -1000 (gampang kejadi di server yg udah lama nyala) gagal
-                    // dikonversi ke unsigned int di bawah, dan gak pernah ketemu waktu
-                    // dicocokkan ke cloneList (yg objectId-nya disimpan dlm bentuk
-                    // unsigned) — makanya clone tambang jadi tidak pernah dikirim
-                    // data visualnya ke client (invisible), walau tetap hidup di server.
+
                     for (MobAi temp : conn.p.map.Ai_entrys) {
                         if (temp != null && temp.objectId == id) {
                             temp.send_in4(conn.p);
@@ -534,11 +530,21 @@ public class MessageHandler {
                 }
 
                 if (id >= 10_000) {
-                    PlayerBot bot = AiManager.getInstance().get(id);
-                    if (bot != null) {
-                        bot.sendBotInfo(conn.p);
-                        return;
+                    Match match = MobaManager.getInstance().getMatch(conn.p);
+                    if (match != null) {
+                        var guard = match.getGuard(id);
+                        if (guard != null) {
+                            guard.sendBotInfo(conn.p);
+                        }
+                    }else {
+
+                        PlayerBot bot = AiManager.getInstance().get(id);
+                        if (bot != null) {
+                            bot.sendBotInfo(conn.p);
+                        }
                     }
+
+                    return;
                 }
 
                 Player p0 = null;
@@ -572,9 +578,6 @@ public class MessageHandler {
                                     temp.objectId, conn.user, e);
                         }
                     }
-
-                } else if (GameMap.isBattlefieldMap(conn.p.map.mapId)) {
-                    Battlefield.gI().get_ai(conn.p, id);
                 } else {
                     Message m3 = new Message(8);
                     m3.writer().writeShort(id);
