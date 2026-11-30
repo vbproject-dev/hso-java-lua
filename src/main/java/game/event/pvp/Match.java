@@ -33,7 +33,7 @@ public class Match {
 
     private final PathFinding pathFinding;
 
-    private static final long WAVE_INTERVAL_MS = TimeUnit.MINUTES.toMillis(3);
+    private static final long WAVE_INTERVAL_MS = TimeUnit.MINUTES.toMillis(2);
     private static final int MINIONS_PER_LANE = 1;
     private long lastWave = 0;
 
@@ -126,7 +126,7 @@ public class Match {
     }
 
     public void onEnter(Player player) {
-        // Send building info when player entered map
+
         for (Team team : teams.values()) {
             for (Building object : team.getBuildings()) {
                 object.sendBuildingInfo(player);
@@ -158,7 +158,7 @@ public class Match {
         return null;
     }
 
-    public PlayerBot getGuard(int id) {
+    public PlayerBot getMinion(int id) {
         for (Team team : teams.values()) {
             for (PlayerBot object : team.getMinions()) {
                 if (object.objectId == id) {
@@ -172,24 +172,24 @@ public class Match {
 
 
 
-    public List<Player> getNearbyEnemies(Building building, int range) {
-        Team enemyTeam = teams.get(building.getTeam().getType() == Type.BLUE ? Type.RED : Type.BLUE);
-        List<Player> enemies = new ArrayList<>();
-        int rangeSq = range * range;
-
-        for (Player player : enemyTeam.getPlayers().values()) {
-            if (player.map != map) continue;
-
-            int dx = player.x - building.x;
-            int dy = player.y - building.y;
-
-            if (dx * dx + dy * dy <= rangeSq) {
-                enemies.add(player);
-            }
-        }
-
-        return enemies;
-    }
+//    public List<Player> getNearbyEnemies(Building building, int range) {
+//        Team enemyTeam = teams.get(building.getTeam().getType() == Type.BLUE ? Type.RED : Type.BLUE);
+//        List<Player> enemies = new ArrayList<>();
+//        int rangeSq = range * range;
+//
+//        for (Player player : enemyTeam.getPlayers().values()) {
+//            if (player.map != map) continue;
+//
+//            int dx = player.x - building.x;
+//            int dy = player.y - building.y;
+//
+//            if (dx * dx + dy * dy <= rangeSq) {
+//                enemies.add(player);
+//            }
+//        }
+//
+//        return enemies;
+//    }
 
 
     public void notif(String msg) {
@@ -235,7 +235,7 @@ public class Match {
 
         if (state == MobaState.ENDED) return;
         state = MobaState.ENDED;
-        forEachPlayer(player ->    Service.sendTime(player, "Kembali ke desa dalam", 15));
+        forEachPlayer(player ->    Service.sendTime(player, "Kembali ke kota dalam", 15));
         Timer.countdown(TimeUnit.SECONDS.toMillis(15), null, () -> {
                     for (Team team : teams.values()) {
                         for (Player player : team.getPlayers().values()) {

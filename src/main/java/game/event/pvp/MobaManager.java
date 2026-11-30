@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit;
 
 public class MobaManager {
     private static final int MATCH_TIMEOUT = 60;
-    private static final int TEAM_SIZE = 1;
+    private static final int TEAM_SIZE = 1; // JUMLAH PLAYER PER TEAM
     private static final int MATCH_SIZE = TEAM_SIZE * 2;
 
     private static final MobaManager HOLDER = new MobaManager();
@@ -93,10 +93,11 @@ public class MobaManager {
         }
 
         GameMap map = GameMap.getEmptyZone(122);
-        Match match = new Match(++matchId, players, map, TEAM_SIZE);
-
-        matches.put(match.getId(), match);
-        match.start();
+        if (map != null) {
+            Match match = new Match(++matchId, players, map, TEAM_SIZE);
+            matches.put(match.getId(), match);
+            match.start();
+        }
     }
 
     public void onEnter(Player player) {

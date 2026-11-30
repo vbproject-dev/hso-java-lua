@@ -54,6 +54,7 @@ public class Team {
                 if (template != null) {
                     minionTemplate = PlayerBot.copyFrom(template);
                     minionTemplate.setMap(map);
+                    minionTemplate.name = String.format(" %s Team Guard", type.name());
                 }
 
             }

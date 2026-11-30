@@ -24,7 +24,6 @@ public class Moba extends GameEvent {
     public void register(Player player) {
         if (!MobaManager.getInstance().join(player)) {
             player.sendNoticeBox("Kamu sudah berada dalam antrian");
-            return;
         }
     }
 

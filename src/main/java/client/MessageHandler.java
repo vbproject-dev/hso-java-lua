@@ -5,15 +5,12 @@ import ai.MobAi;
 import core.*;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
 import static core.Service.send_notice_nobox_white;
 
 import core.lua.JavaToLua;
-import core.lua.LuaToJava;
 import core.lua.NativeLua;
 import event_daily.MoLy;
-import event_daily.Battlefield;
 import game.ai.AiManager;
 import game.ai.PlayerBot;
 import game.event.GameEventManager;
@@ -532,7 +529,7 @@ public class MessageHandler {
                 if (id >= 10_000) {
                     Match match = MobaManager.getInstance().getMatch(conn.p);
                     if (match != null) {
-                        var guard = match.getGuard(id);
+                        var guard = match.getMinion(id);
                         if (guard != null) {
                             guard.sendBotInfo(conn.p);
                         }
