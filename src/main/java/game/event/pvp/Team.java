@@ -54,7 +54,6 @@ public class Team {
                 if (template != null) {
                     minionTemplate = PlayerBot.copyFrom(template);
                     minionTemplate.setMap(map);
-                    minionTemplate.name = String.format(" %s Team Guard", type.name());
                 }
 
             }
@@ -72,6 +71,7 @@ public class Team {
 
         PlayerBot bot = minionTemplate.cloneAs(baseId + (minionCounter++));
         bot.setMap(match.getMap());
+        bot.name = String.format(" %s Team Guard", type.name());
         bot.startLane(this, lane, spawn[0], spawn[1]);
         bot.setOnDie(killer -> {
             minions.remove(bot);
