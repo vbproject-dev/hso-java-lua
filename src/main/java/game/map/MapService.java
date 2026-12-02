@@ -7,11 +7,12 @@ import ai.PlayerClone;
 import java.io.IOException;
 import java.util.ArrayList;
 
-import game.ai.AiManager;
-import game.ai.PlayerBot;
 import game.event.GameEventManager;
 import game.event.btf.BTF;
 import game.event.btf.Team;
+import game.event.pvp.Building;
+import game.event.pvp.Match;
+import game.event.pvp.MobaManager;
 import game.guild.Guild;
 import game.pvp.PvpManager;
 import client.Pet;
@@ -186,12 +187,12 @@ public class MapService {
         }
     }
 
-    public static void broadcast(GameMap gameMap, Message m)  {
-       gameMap.players.forEach(p -> {
-           if (p.conn.connected) {
-               p.conn.addmsg(m);
-           }
-       });
+    public static void broadcast(GameMap gameMap, Message m) {
+        gameMap.players.forEach(p -> {
+            if (p.conn.connected) {
+                p.conn.addmsg(m);
+            }
+        });
     }
 
     /**
@@ -208,12 +209,12 @@ public class MapService {
         // Jika sedang di premium map, portal keluar = kembali ke gateway 115
         if (PremiumTeleportManager.isPremiumMap(currentMapId)) {
             Vgo fixed = new Vgo();
-            fixed.x     = vgo.x;
-            fixed.y     = vgo.y;
-            fixed.name  = vgo.name;
+            fixed.x = vgo.x;
+            fixed.y = vgo.y;
+            fixed.name = vgo.name;
             fixed.toMap = (byte) PremiumTeleportManager.RETURN_MAP_ID;
-            fixed.toX   = (short) PremiumTeleportManager.RETURN_X;
-            fixed.toY   = (short) PremiumTeleportManager.RETURN_Y;
+            fixed.toX = (short) PremiumTeleportManager.RETURN_X;
+            fixed.toY = (short) PremiumTeleportManager.RETURN_Y;
             return fixed;
         }
         // Map lain: biarkan apa adanya (akan gagal di changeMap, bukan tanggung jawab di sini)
@@ -513,7 +514,7 @@ public class MapService {
     /**
      * Kirim efek visual "meteor jatuh" (skill id 6, sama seperti serangan mob
      * ke objek Thiên thạch di Dungeon.mob_act()) ke target di map manapun.
-     *
+     * <p>
      * FIX: versi lama menembak PLAYER sebagai target sambil menulis byte-tipe
      * "0" (konvensi target-player biasa, lihat mob_fire()). Padahal di
      * Dungeon.mob_act() — satu-satunya tempat animasi skill id 6 ini terbukti
@@ -524,7 +525,7 @@ public class MapService {
      * sekali). Perbaikannya: ikuti persis pola aslinya — spawn objek struktur
      * dekoratif dulu di posisi target, baru serang STRUKTUR itu (bukan
      * player) dengan byte-tipe=2, persis seperti Dungeon.mob_act().
-     *
+     * <p>
      * Catatan: animasi ini butuh ATTACKER yang valid & benar-benar ada di map
      * (client menghitung origin animasi dari posisi attacker). Map peaceful/kota
      * (kayak map 1) biasanya tidak punya mob sama sekali, jadi kita spawn mob
@@ -616,13 +617,13 @@ public class MapService {
      * berhasil diselamatkan di Persimpangan Kematian, supaya semua player —
      * di manapun mereka berada, termasuk di desa (map 1) — ikut lihat momen
      * kemenangannya.
-     *
+     * <p>
      * Pakai model "Meteor Kemerdekaan" yang sama seperti yang sudah dipakai
      * KristalEvent di Persimpangan (graphic id sama, lihat
      * KristalEvent.METEOR_GRAPHIC_ID) — bukan animasi tabrakan mob — supaya
      * player langsung mengenali objeknya, dan biar tidak bergantung ke
      * MobTemplate/dummy mob yang dipakai efek testing GM.
-     *
+     * <p>
      * Murni visual, tidak menyentuh HP siapa pun. Kalau pengiriman ke satu
      * player gagal (mis. koneksi putus di tengah jalan), player lain tetap
      * lanjut menerima efeknya.
@@ -658,7 +659,7 @@ public class MapService {
      * sebentar di posisinya sendiri lalu hilang. Dipakai oleh
      * broadcastMeteorCelebrationAllMaps(). Gagal untuk 1 player tidak boleh
      * melempar exception ke pemanggil (di-catch di dalam).
-     *
+     * <p>
      * FIX (root cause "efek gak nongol di map selain Persimpangan/Dungeon"):
      * paket spawn (Message 4, type 2) doang TIDAK CUKUP. Begitu client lihat
      * objek type=2 yang belum ia kenal, ia SELALU kirim balik request
@@ -744,13 +745,15 @@ public class MapService {
         info.cleanup();
     }
 
-    /** Range objectId yang dipakai objek visual perayaan "Meteor Kemerdekaan" (lihat sendCelebrationMeteorVisual). */
+    /**
+     * Range objectId yang dipakai objek visual perayaan "Meteor Kemerdekaan" (lihat sendCelebrationMeteorVisual).
+     */
     public static boolean isCelebrationMeteorId(int objectId) {
         return objectId >= 31_500 && objectId < 32_000;
     }
 
-    public static void mob_fire(GameMap gameMap, MobInMap mob, Player p_target, int dame, List<Eff_TextFire> listEf) throws IOException {
-        if (mob.template.mob_id >= 89 && mob.template.mob_id <= 92) {
+    public static void mob_fire(GameMap gameMap, MainObject mob, MainObject p_target, int dame, List<Eff_TextFire> listEf) throws IOException {
+        if (mob.template != null && (mob.template.mob_id >= 89 && mob.template.mob_id <= 92)) {
             return;
         }
         Message m = new Message(10);
@@ -1781,9 +1784,8 @@ public class MapService {
                     "Bisukan Pemain",      // 4
                     "Buka Pemain terbisukan", // 5
                     "Broadcast Server Wide" // 6
-            }); }
-        
-        else if (conn.ac_admin >= 1 && conn.ac_admin < 10 && chat.equals("mod")) {
+            });
+        } else if (conn.ac_admin >= 1 && conn.ac_admin < 10 && chat.equals("mod")) {
             // Menu MOD (staff junior) — dipisah dari "admin" (ac_admin>3, penuh)
             // biar staff tier rendah cuma pegang tool moderasi ringan, bukan
             // seluruh power server (stop server, reload config, dsb).
@@ -2075,7 +2077,7 @@ public class MapService {
         if (gameMap.isCastleSiegeMap()) {
             CastleSiegeManager.request_livefromdie(gameMap, conn, type);
         } else {
-            if (GameMap.isBattlefieldMap(gameMap.mapId)) {
+            if (GameMap.isBattlefieldMap(gameMap.mapId) || GameMap.isMobaMap(gameMap.mapId)) {
                 return;
             }
             // FIX: map 100/102 = arena lôi đài (duel PvpSession & King Cup).
@@ -2385,11 +2387,9 @@ public class MapService {
         }
     }
 
-        public static void firePlayer(GameMap gameMap, Session conn, int indexskill, int idPTaget, int dame, int hpPtaget,
+    public static void firePlayer(GameMap gameMap, Session conn, int indexskill, int idPTaget, int dame, int hpPtaget,
                                   List<Eff_TextFire> ListFire) throws IOException {
-        if (dame > 0 && GameMap.isBattlefieldMap(gameMap.mapId)) {
-            conn.p.updatePointArena(1);
-        }
+
         Message m = new Message(6);
         m.writer().writeShort(conn.p.objectId);
         m.writer().writeByte(indexskill);
@@ -2398,8 +2398,7 @@ public class MapService {
         m.writer().writeInt(dame); // dame
         m.writer().writeInt(hpPtaget); // hp after
         m.writer().writeByte(ListFire.size());
-        for (int i = 0; i < ListFire.size(); i++) {
-            Eff_TextFire ef = ListFire.get(i);
+        for (Eff_TextFire ef : ListFire) {
             if (ef == null) {
                 continue;
             }
@@ -2476,33 +2475,45 @@ public class MapService {
             if (type_atk == 0) {
 
                 for (int i = 0; i < n; ++i) {
-                    int ObjAtk = Short.toUnsignedInt(m.reader().readShort());
-                    MobInMap mob_target = MapService.get_mob_by_index(gameMap, ObjAtk);
+                    int targetId = Short.toUnsignedInt(m.reader().readShort());
+                    MobInMap mob_target = MapService.get_mob_by_index(gameMap, targetId);
 
                     if (mob_target == null) {
-                        mob_target = gameMap.GetBoss(ObjAtk);
+                        mob_target = gameMap.GetBoss(targetId);
                     }
 
                     if (GameMap.isBattlefieldMap(gameMap.mapId)) {
+
                         BTF btf = GameEventManager.gI().getEvent(BTF.class);
                         Team team;
-                        // FIX: mob_target can legitimately be null here (e.g. ObjAtk
-                        // refers to a mob index that no longer exists and isn't a boss
-                        // either), but the code accessed mob_target.template.mob_id
-                        // unconditionally, causing
-                        // "NullPointerException: Cannot read field \"template\" because
-                        // \"mob_target\" is null". Skip the tower check when there's no
-                        // target instead of crashing.
                         if (mob_target != null && btf != null && (team = btf.getPlayerTeam(conn.p.objectId)) != null) {
                             if (team.getTowerId() == mob_target.template.mob_id) {
                                 Service.send_notice_nobox_white(conn, "Can't attack");
                                 continue;
                             }
                         }
+
+                    } else if (GameMap.isMobaMap(gameMap.mapId)) {
+
+                        Match match = MobaManager.getInstance().getMatch(conn.p);
+                        Building building;
+                        if (match != null && (building = match.getBuilding(targetId)) != null) {
+                            if (match.isTeamMateBuilding(conn.p, building)) {
+                                Service.send_notice_nobox_white(conn, "You can't attack your team building");
+                                return;
+                            }
+
+                            if (!match.canAttackBuilding(building)) {
+                                Service.send_notice_nobox_white(conn, "This turret is protected");
+                                return;
+                            }
+
+                            MainObject.attack(gameMap, conn.p, building, index_skill, _skill, type);
+                        }
                     }
 
                     if (gameMap.zoneId == gameMap.maxzone && !gameMap.isCastleSiegeMap() && !gameMap.isMapLoiDai()) {
-                        Pet_di_buon pet_di_buon = Pet_di_buon_manager.check(ObjAtk);
+                        Pet_di_buon pet_di_buon = Pet_di_buon_manager.check(targetId);
                         if (pet_di_buon != null) {
                             if (!pet_di_buon.equals(conn.p.pet_di_buon)) {
                                 MainObject.attack(gameMap, conn.p, pet_di_buon, index_skill, _skill, type);
@@ -2510,23 +2521,23 @@ public class MapService {
                         }
                     } else if (mob_target != null) {
                         MainObject.attack(gameMap, conn.p, mob_target, index_skill, _skill, type);
-                    } else if (ObjAtk > 10000 && ObjAtk < 11000) {// mob boss
+                    } else if (targetId > 10000 && targetId < 11000) {// mob boss
                         Message m2 = new Message(17);
                         m2.writer().writeShort(-1);
-                        m2.writer().writeShort(ObjAtk);
+                        m2.writer().writeShort(targetId);
                         conn.addmsg(m2);
                         m2.cleanup();
                     } else if (conn.p.map.mapId == 48) {
                         Dungeon d = DungeonManager.get_list(conn.p.name);
                         if (d != null) {
-                            Mob_Dungeon mod_target_dungeon = d.get_mob(ObjAtk);
+                            Mob_Dungeon mod_target_dungeon = d.get_mob(targetId);
                             if (mod_target_dungeon != null) {
                                 MainObject.attack(gameMap, conn.p, mod_target_dungeon, index_skill, _skill, type);
                             }
                         }
                     } else if (GameMap.isSummonMap(conn.p.map, true) && conn.p.myclan != null) {
 
-                        Crystal temp_mob = conn.p.myclan.get_mo_tai_nguyen(ObjAtk);
+                        Crystal temp_mob = conn.p.myclan.get_mo_tai_nguyen(targetId);
                         if (temp_mob == null) {
                             temp_mob = Manager.gI().mine.get_mob_in_map(gameMap);
                             MainObject.attack(gameMap, conn.p, temp_mob, index_skill, _skill, type);
@@ -2674,10 +2685,13 @@ public class MapService {
                     int n2 = Short.toUnsignedInt(n3);
 
                     if (n3 >= 10_000) {
-                        PlayerBot bot = AiManager.getInstance().get(n2);
-                        if (bot != null) {
-                           bot.takeDamage(gameMap, conn.p, index_skill, _skill, type);
-                            continue;
+
+                        Match match = MobaManager.getInstance().getMatch(conn.p);
+                        if (match != null) {
+                            var guard = match.getMinion(n2);
+                            if (guard != null) {
+                                guard.takeDamage(gameMap, conn.p, index_skill, _skill, type);
+                            }
                         }
                     }
 
@@ -2816,154 +2830,154 @@ public class MapService {
         }
         if (p.time_use_item_arena < System.currentTimeMillis()) {
             if (gameMap.time_use_item_arena < System.currentTimeMillis()) {
-                    boolean ch = false;
-                    switch (gameMap.mapId) {
-                        case 54: {
-                            if (p.typepk == 5) {
-                                ch = true;
-                            }
-                            break;
+                boolean ch = false;
+                switch (gameMap.mapId) {
+                    case 54: {
+                        if (p.typepk == 5) {
+                            ch = true;
                         }
-                        case 56: {
-                            if (p.typepk == 2) {
-                                ch = true;
+                        break;
+                    }
+                    case 56: {
+                        if (p.typepk == 2) {
+                            ch = true;
+                        }
+                        break;
+                    }
+                    case 58: {
+                        if (p.typepk == 4) {
+                            ch = true;
+                        }
+                        break;
+                    }
+                    case 60: {
+                        if (p.typepk == 1) {
+                            ch = true;
+                        }
+                        break;
+                    }
+                }
+                if (!ch) {
+                    Service.send_notice_box(p.conn,
+                            "Kamu harus berada di markas milikmu sendiri untuk memakai item ini");
+                    return;
+                }
+                {
+                    switch (id) {
+                        case 57: {
+                            // TAMBAHAN: "Kemarahan markas" - buff kecepatan serangan
+                            // markas utama (mob_id 89-92) selama 1 menit. Markas milik
+                            // sendiri ada di gameMap ini juga (ch di atas sudah
+                            // memastikan p.typepk cocok dengan pemilik map ini).
+                            for (MobInMap mob : gameMap.mobs) {
+                                if (mob.isMobCTruongHouse()) {
+                                    mob.atkSpeedBuffUntil = System.currentTimeMillis() + 60_000L;
+                                }
                             }
                             break;
                         }
                         case 58: {
-                            if (p.typepk == 4) {
-                                ch = true;
+                            // FIX: kalau tidak ada satupun musuh (typepk beda) di map
+                            // ini saat item dipakai, loop di bawah tidak mengubah
+                            // apapun - item tetap dianggap "berhasil" dipakai (kena
+                            // cooldown 250 detik & item ke-consume) padahal efeknya
+                            // nihil sama sekali. Ini kelihatan persis seperti "item
+                            // tidak bisa dipakai" buat pemain. Beri tahu kalau memang
+                            // tidak ada target yang kena efek.
+                            boolean anyTransformed = false;
+                            for (int i2 = 0; i2 < gameMap.players.size(); i2++) {
+                                Player p0 = gameMap.players.get(i2);
+                                if (p0.typepk != p.typepk) {
+                                    anyTransformed = true;
+                                    // Message m = new Message(6);
+                                    // m.writer().writeByte(1);
+                                    // m.writer().writeShort(102);
+                                    // m.writer().writeShort(p0.id);
+                                    // for (int i = 0; i < map.players.size(); i++) {
+                                    // Player p01 = map.players.get(i);
+                                    // p01.conn.addmsg(m);
+                                    // }
+                                    // m.cleanup();
+                                    p0.id_henshin = 102;
+                                    // FIX: durasi sebelumnya 6 detik, padahal deskripsi
+                                    // item ("Mengubah lawan menjadi Babi selama 1 menit")
+                                    // menyebutkan 1 menit (60 detik).
+                                    p0.time_henshin = System.currentTimeMillis() + 60_000L;
+                                    for (int i = 0; i < gameMap.players.size(); i++) {
+                                        Player p01 = gameMap.players.get(i);
+                                        // FIX: sebelumnya panggil overload 3-argumen yang
+                                        // TIDAK PERNAH mengirim field bienhinh ke client sama
+                                        // sekali. Status id_henshin sudah di-set di server tapi
+                                        // efek transform tidak pernah tampil di client manapun.
+                                        // Pakai overload 4-argumen supaya id_henshin benar-benar
+                                        // dikirim (lihat juga baris 1633: kode debug admin lama
+                                        // yang memanggil overload ini dengan pola yang sama).
+                                        MapService.send_in4_other_char(gameMap, p01, p0, p0.id_henshin);
+                                    }
+                                    // TAMBAHAN: time_henshin di-set tapi sebelumnya tidak
+                                    // pernah dicek di manapun untuk mengembalikan tampilan ke
+                                    // normal - id_henshin cuma direset di set_in4() (login).
+                                    // Tanpa ini transform jadi PERMANEN sampai pemain relog,
+                                    // bukan 1 menit seperti seharusnya. Jadwalkan revert +
+                                    // broadcast ulang tampilan normal setelah waktunya habis.
+                                    Player target = p0;
+                                    long henshinAtSchedule = target.time_henshin;
+                                    utils.Timer.schedule(() -> {
+                                        if (target.time_henshin != henshinAtSchedule || target.id_henshin != 102) {
+                                            return; // sudah ditimpa transform lain / sudah direset duluan
+                                        }
+                                        target.id_henshin = -1;
+                                        try {
+                                            for (Player viewer : gameMap.players) {
+                                                MapService.send_in4_other_char(gameMap, viewer, target, -1);
+                                            }
+                                        } catch (IOException ignore) {
+                                        }
+                                    }, 60_000L);
+                                }
+                            }
+                            if (!anyTransformed) {
+                                Service.send_notice_box(p.conn,
+                                        "Tidak ada musuh di markas ini untuk diubah jadi babi");
+                            }
+                            break;
+                        }
+                        case 59: {
+                            // TAMBAHAN: "Kemarahan prajurit" - buff kekuatan penjaga
+                            // markas ("Penjaga"/linh canh, ai.PlayerClone) selama 1
+                            // menit. Cukup penjaga yang ada di gameMap (map) ini.
+                            for (PlayerClone clone : event_daily.Battlefield.gI().list_ai) {
+                                if (clone.gameMap.equals(gameMap)) {
+                                    clone.powerBuffUntil = System.currentTimeMillis() + 60_000L;
+                                }
                             }
                             break;
                         }
                         case 60: {
-                            if (p.typepk == 1) {
-                                ch = true;
+                            // TAMBAHAN: "Kemarahan monster" - buff kekuatan monster
+                            // (bos "Ular Ratu") tim sendiri selama 1 menit. Bos yang
+                            // relevan ada di gameMap (map) ini juga, bukan bos musuh
+                            // di map lain.
+                            for (MobInMap mob : gameMap.mobs) {
+                                if (mob.isBoss() && !mob.isMobCTruongHouse()) {
+                                    mob.powerBuffUntil = System.currentTimeMillis() + 60_000L;
+                                }
                             }
                             break;
                         }
                     }
-                    if (!ch) {
-                        Service.send_notice_box(p.conn,
-                                "Kamu harus berada di markas milikmu sendiri untuk memakai item ini");
-                        return;
-                    }
-                    {
-                        switch (id) {
-                            case 57: {
-                                // TAMBAHAN: "Kemarahan markas" - buff kecepatan serangan
-                                // markas utama (mob_id 89-92) selama 1 menit. Markas milik
-                                // sendiri ada di gameMap ini juga (ch di atas sudah
-                                // memastikan p.typepk cocok dengan pemilik map ini).
-                                for (MobInMap mob : gameMap.mobs) {
-                                    if (mob.isMobCTruongHouse()) {
-                                        mob.atkSpeedBuffUntil = System.currentTimeMillis() + 60_000L;
-                                    }
-                                }
-                                break;
-                            }
-                            case 58: {
-                                // FIX: kalau tidak ada satupun musuh (typepk beda) di map
-                                // ini saat item dipakai, loop di bawah tidak mengubah
-                                // apapun - item tetap dianggap "berhasil" dipakai (kena
-                                // cooldown 250 detik & item ke-consume) padahal efeknya
-                                // nihil sama sekali. Ini kelihatan persis seperti "item
-                                // tidak bisa dipakai" buat pemain. Beri tahu kalau memang
-                                // tidak ada target yang kena efek.
-                                boolean anyTransformed = false;
-                                for (int i2 = 0; i2 < gameMap.players.size(); i2++) {
-                                    Player p0 = gameMap.players.get(i2);
-                                    if (p0.typepk != p.typepk) {
-                                        anyTransformed = true;
-                                        // Message m = new Message(6);
-                                        // m.writer().writeByte(1);
-                                        // m.writer().writeShort(102);
-                                        // m.writer().writeShort(p0.id);
-                                        // for (int i = 0; i < map.players.size(); i++) {
-                                        // Player p01 = map.players.get(i);
-                                        // p01.conn.addmsg(m);
-                                        // }
-                                        // m.cleanup();
-                                        p0.id_henshin = 102;
-                                        // FIX: durasi sebelumnya 6 detik, padahal deskripsi
-                                        // item ("Mengubah lawan menjadi Babi selama 1 menit")
-                                        // menyebutkan 1 menit (60 detik).
-                                        p0.time_henshin = System.currentTimeMillis() + 60_000L;
-                                        for (int i = 0; i < gameMap.players.size(); i++) {
-                                            Player p01 = gameMap.players.get(i);
-                                            // FIX: sebelumnya panggil overload 3-argumen yang
-                                            // TIDAK PERNAH mengirim field bienhinh ke client sama
-                                            // sekali. Status id_henshin sudah di-set di server tapi
-                                            // efek transform tidak pernah tampil di client manapun.
-                                            // Pakai overload 4-argumen supaya id_henshin benar-benar
-                                            // dikirim (lihat juga baris 1633: kode debug admin lama
-                                            // yang memanggil overload ini dengan pola yang sama).
-                                            MapService.send_in4_other_char(gameMap, p01, p0, p0.id_henshin);
-                                        }
-                                        // TAMBAHAN: time_henshin di-set tapi sebelumnya tidak
-                                        // pernah dicek di manapun untuk mengembalikan tampilan ke
-                                        // normal - id_henshin cuma direset di set_in4() (login).
-                                        // Tanpa ini transform jadi PERMANEN sampai pemain relog,
-                                        // bukan 1 menit seperti seharusnya. Jadwalkan revert +
-                                        // broadcast ulang tampilan normal setelah waktunya habis.
-                                        Player target = p0;
-                                        long henshinAtSchedule = target.time_henshin;
-                                        utils.Timer.schedule(() -> {
-                                            if (target.time_henshin != henshinAtSchedule || target.id_henshin != 102) {
-                                                return; // sudah ditimpa transform lain / sudah direset duluan
-                                            }
-                                            target.id_henshin = -1;
-                                            try {
-                                                for (Player viewer : gameMap.players) {
-                                                    MapService.send_in4_other_char(gameMap, viewer, target, -1);
-                                                }
-                                            } catch (IOException ignore) {
-                                            }
-                                        }, 60_000L);
-                                    }
-                                }
-                                if (!anyTransformed) {
-                                    Service.send_notice_box(p.conn,
-                                            "Tidak ada musuh di markas ini untuk diubah jadi babi");
-                                }
-                                break;
-                            }
-                            case 59: {
-                                // TAMBAHAN: "Kemarahan prajurit" - buff kekuatan penjaga
-                                // markas ("Penjaga"/linh canh, ai.PlayerClone) selama 1
-                                // menit. Cukup penjaga yang ada di gameMap (map) ini.
-                                for (PlayerClone clone : event_daily.Battlefield.gI().list_ai) {
-                                    if (clone.gameMap.equals(gameMap)) {
-                                        clone.powerBuffUntil = System.currentTimeMillis() + 60_000L;
-                                    }
-                                }
-                                break;
-                            }
-                            case 60: {
-                                // TAMBAHAN: "Kemarahan monster" - buff kekuatan monster
-                                // (bos "Ular Ratu") tim sendiri selama 1 menit. Bos yang
-                                // relevan ada di gameMap (map) ini juga, bukan bos musuh
-                                // di map lain.
-                                for (MobInMap mob : gameMap.mobs) {
-                                    if (mob.isBoss() && !mob.isMobCTruongHouse()) {
-                                        mob.powerBuffUntil = System.currentTimeMillis() + 60_000L;
-                                    }
-                                }
-                                break;
-                            }
-                        }
-                        p.item.remove(4, id, 1);
-                        p.updatePointArena(10);
-                        gameMap.time_use_item_arena = System.currentTimeMillis() + 250_000L;
-                        p.time_use_item_arena = System.currentTimeMillis() + 250_000L;
-                    }
-                } else {
-                    Service.send_notice_box(p.conn,
-                            "Gunakan nanti " + (gameMap.time_use_item_arena - System.currentTimeMillis()) / 1000 + " s");
+                    p.item.remove(4, id, 1);
+                    p.updatePointArena(10);
+                    gameMap.time_use_item_arena = System.currentTimeMillis() + 250_000L;
+                    p.time_use_item_arena = System.currentTimeMillis() + 250_000L;
                 }
             } else {
                 Service.send_notice_box(p.conn,
-                        "Gunakan nanti " + (p.time_use_item_arena - System.currentTimeMillis()) / 1000 + " s");
+                        "Gunakan nanti " + (gameMap.time_use_item_arena - System.currentTimeMillis()) / 1000 + " s");
             }
+        } else {
+            Service.send_notice_box(p.conn,
+                    "Gunakan nanti " + (p.time_use_item_arena - System.currentTimeMillis()) / 1000 + " s");
+        }
     }
 }

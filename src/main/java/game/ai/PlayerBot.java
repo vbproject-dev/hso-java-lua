@@ -6,10 +6,17 @@ import client.io.Message;
 import core.Manager;
 import core.Service;
 import core.Util;
+import core.lua.JavaToLua;
+import core.lua.NativeLua;
+import event_daily.CastleSiegeManager;
+import game.event.GameEventManager;
+import game.event.btf.BTF;
+import game.event.kemerdekaan.KristalEvent;
+import game.event.pvp.*;
 import game.guild.Guild;
-import game.map.GameMap;
-import game.map.MapService;
+import game.map.*;
 import game.mount.Mount;
+import game.pvp.PvpManager;
 import io.ytcode.pathfinding.astar.Path;
 import lombok.Getter;
 import lombok.Setter;
@@ -24,7 +31,10 @@ import java.io.DataInputStream;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 
 @Slf4j
@@ -49,52 +59,96 @@ public class PlayerBot extends MainObject {
     private GameMap map;
 
     private int[] fashion;
+    private Consumer<MainObject> onDie;
 
-    public PlayerBot(int id) {
-        setup(id);
+
+    private Team team;
+    private Lane lane;
+    private int[][] waypoints;
+    private int waypointIndex;
+
+    private long lastTick, lastAttack, lastSync;
+
+    private static final int SPEED = 130;        // pixels per second
+    private static final int ATTACK_RANGE = 100;
+    private static final long ATTACK_DELAY = 800;
+    private static final long SYNC_INTERVAL = 250;
+
+
+    private PlayerBot(PlayerData data, int objectId) {
+        this.data = data;
+        this.objectId = objectId;
+        this.clazz = (byte) data.getClazz();
+        this.level = (short) data.getLevel();
+        this.fashion = new int[]{-1, -1, -1, -1, -1, -1, -1};
+        this.pets = new ArrayList<>();
+        this.effectDefault = new ArrayList<>();
     }
 
     public static PlayerBot copyFrom(Player player) {
-        PlayerBot playerBot = new PlayerBot(player.objectId);
+        PlayerData data = SQLHelper.selectFrom("player")
+                .where("id", player.objectId)
+                .firstAsModel(PlayerData.class);
 
-        playerBot.fashion = player.fashion;
-        playerBot.guild = player.myclan;
-        playerBot.pets = player.mypet;
-        playerBot.map = player.map;
-
-        playerBot.map_id = player.map_id;
-        playerBot.zone_id = player.zone_id;
-        playerBot.x = player.x;
-        playerBot.y = player.y;
-
-        playerBot.maskId = Service.getMaskId(player);
-        playerBot.cloakId = Service.getCloakId(player);
-        playerBot.hairId = Service.getHairId(player);
-        playerBot.weaponId = Service.getWeaponId(player);
-        playerBot.wingId = Service.getWingId(player);
-        playerBot.titleId = Service.getTitleId(player);
-        playerBot.initial();
-        return playerBot;
+        PlayerBot bot = new PlayerBot(data, player.objectId);
+        bot.fashion = player.fashion;
+        bot.guild = player.myclan;
+        bot.pets = player.mypet;
+        bot.map = player.map;
+        bot.map_id = player.map_id;
+        bot.zone_id = player.zone_id;
+        bot.x = player.x;
+        bot.y = player.y;
+        bot.mount = player.mount;
+        bot.maskId = Service.getMaskId(player);
+        bot.cloakId = Service.getCloakId(player);
+        bot.hairId = Service.getHairId(player);
+        bot.weaponId = Service.getWeaponId(player);
+        bot.wingId = Service.getWingId(player);
+        bot.titleId = Service.getTitleId(player);
+        bot.initial();
+        return bot;
     }
 
-    private void setup(int id) {
-        data = SQLHelper.selectFrom("player").where("id", id).firstAsModel(PlayerData.class);
-        clazz = (byte) data.getClazz();
-        level = (short) data.getLevel();
-        fashion = new int[]{-1, -1, -1, -1, -1, -1, -1};
-        pets = new ArrayList<>();
-        objectId = 10_000 + id;
-        effectDefault = new ArrayList<>();
-
+    public PlayerBot cloneAs(int newObjectId) {
+        PlayerBot bot = new PlayerBot(data, newObjectId);
+        bot.fashion = fashion;
+        bot.guild = guild;
+        bot.pets = pets;
+        bot.map = map;
+        bot.map_id = map_id;
+        bot.zone_id = zone_id;
+        bot.mount = mount;
+        bot.maskId = maskId;
+        bot.cloakId = cloakId;
+        bot.hairId = hairId;
+        bot.weaponId = weaponId;
+        bot.wingId = wingId;
+        bot.titleId = titleId;
+        bot.initial();
+        return bot;
     }
+
 
     public void initial() {
-        loadSkill();
+        skills = Manager.gI().getSkillByClazz(clazz);
         maxHp = getMaxHP();
         hp = maxHp;
         maxMp = getMaxMP();
         mp = maxMp;
         isdie = false;
+    }
+
+    public void startLane(Team team, Lane lane, int spawnX, int spawnY) {
+        this.team = team;
+        this.lane = lane;
+        this.typepk = team.getType().getFlag();
+        this.waypoints = lane.getMinionPath(team.getType());
+        this.waypointIndex = 1;
+        this.x = (short) spawnX;
+        this.y = (short) spawnY;
+
+        this.lastTick = System.currentTimeMillis();
     }
 
     private int getPoint(int i) {
@@ -415,86 +469,6 @@ public class PlayerBot extends MainObject {
         return true;
     }
 
-    private void loadSkill() {
-
-        byte[] data = switch (clazz) {
-            case 0 -> Manager.gI().msg_29_chienbinh;
-            case 1 -> Manager.gI().msg_29_satthu;
-            case 2 -> Manager.gI().msg_29_phapsu;
-            case 3 -> Manager.gI().msg_29_xathu;
-            default -> {
-                log.error("Invalid clazz value: {}", clazz);
-                yield null;
-            }
-        };
-
-        if (data == null) {
-            log.error("Skill data is null for clazz: {}", clazz);
-            return;
-        }
-
-        try (ByteArrayInputStream byteStream = new ByteArrayInputStream(data);
-             DataInputStream input = new DataInputStream(byteStream)) {
-
-            int size = input.readByte();
-            skills = new Skill[size];
-
-            for (int i = 0; i < size; i++) {
-
-                Skill skill = new Skill();
-                skill.id = input.readByte();
-                skill.iconid = input.readByte();
-                skill.name = input.readUTF();
-                skill.type = input.readByte();
-                skill.range = input.readShort();
-                skill.detail = input.readUTF();
-                skill.typeBuff = input.readByte();
-                skill.subEff = input.readByte();
-
-                int levelSize = input.readByte();
-                skill.mLvSkill = new LvSkill[levelSize];
-
-                for (int j = 0; j < levelSize; j++) {
-
-                    LvSkill level = new LvSkill();
-                    level.mpLost = input.readShort();
-                    level.LvRe = input.readShort();
-                    level.delay = input.readInt();
-                    level.timeBuff = input.readInt();
-                    level.per_Sub_Eff = input.readByte();
-                    level.time_Sub_Eff = input.readShort();
-                    level.plus_Hp = input.readShort();
-                    level.plus_Mp = input.readShort();
-
-                    int optionSize = input.readByte();
-                    level.minfo = new Option[optionSize];
-
-                    for (int k = 0; k < optionSize; k++) {
-                        level.minfo[k] = new Option(
-                                input.readUnsignedByte(),
-                                input.readInt(),
-                                (short) 0
-                        );
-                    }
-
-                    level.nTarget = input.readByte();
-                    level.range_lan = input.readShort();
-
-                    skill.mLvSkill[j] = level;
-                }
-
-                skill.performDur = input.readShort();
-                skill.typePaint = input.readByte();
-
-                skills[skill.id] = skill;
-            }
-
-        } catch (Exception e) {
-            log.error("Failed to load skills for clazz {}: {}", clazz, e.getMessage(), e);
-            skills = new Skill[0]; // fallback safe state
-        }
-    }
-
     public void takeDamage(GameMap gameMap, MainObject hitter, int idxSkill, LvSkill temp, int type) throws IOException {
 
         boolean penetration = hitter.getPierce() > Util.random(10_000);
@@ -743,15 +717,20 @@ public class PlayerBot extends MainObject {
         if (hp <= 0) {
             setDie(map, hitter);
             sendDie(hitter);
+
+            if (onDie != null) {
+                onDie.accept(hitter);
+            }
         }
 
         if (hitter instanceof Player p) {
             firePlayer(gameMap, p, idxSkill, (int) totalDamage, textDamage);
+        } else {
+            MapService.mob_fire(gameMap, hitter, this, (int) totalDamage, Collections.emptyList());
         }
-
     }
 
-    private void sendDie(MainObject hitter) throws IOException {
+    private void sendDie(MainObject hitter) {
         map.broadcast(player -> {
             try {
                 Message m = new Message(41);
@@ -767,7 +746,7 @@ public class PlayerBot extends MainObject {
 
     }
 
-    private void firePlayer(GameMap gameMap, Player p, int indexskill, int totalDamage,
+    private void firePlayer(GameMap gameMap, MainObject p, int indexskill, int totalDamage,
                             List<Eff_TextFire> ListFire) throws IOException {
 
         Message m = new Message(6);
@@ -804,7 +783,7 @@ public class PlayerBot extends MainObject {
 
             Message m = new Message(5);
             m.writer().writeShort(objectId);
-            m.writer().writeUTF(data.getName());
+            m.writer().writeUTF(name != null ? name : data.getName());
             m.writer().writeShort(x);
             m.writer().writeShort(y);
             m.writer().writeByte(data.getClazz());
@@ -814,17 +793,17 @@ public class PlayerBot extends MainObject {
             m.writer().writeByte(data.getBody()[2]);
             m.writer().writeShort(data.getLevel());
             m.writer().writeInt(hp);
-            m.writer().writeInt(maxMp);
-            m.writer().writeByte(0);
+            m.writer().writeInt(maxHp);
+            m.writer().writeByte(typepk);
             m.writer().writeShort(0); // Point PK
 
             m.writer().writeByte(parts.size());
             for (PlayerPart wear : parts) {
                 m.writer().writeByte(wear.getType());
                 m.writer().writeByte(wear.getPart());
-                // GEM SIZE TOTAL 12 EQUIPMENT, EACH EQUIPMENT HAS 3 SLOT GEM
+
                 m.writer().writeByte(3);
-                // ARRAY INDEX
+
                 m.writer().writeShort(-1);
                 m.writer().writeShort(-1);
                 m.writer().writeShort(-1);
@@ -860,14 +839,10 @@ public class PlayerBot extends MainObject {
                 m.writer().writeByte(pet.nframe);
             }
 
-            //FASHION
+
             m.writer().writeByte(fashion.length);
             for (int value : fashion) {
-                // Sama seperti fix di Clone.send_in4() / MobAi.send_in4(): elemen fashion
-                // harus byte buat client versi lama (< 280), short buat versi baru.
-                // Sebelumnya selalu ditulis short, jadi client lama (< 280) bakal misalign
-                // baca field2 setelah ini (mount/mask/cloak/weapon/wing/hair/dll) kalau
-                // bot punya fashion aktif.
+
                 if (notify.conn.version < 280) {
                     m.writer().writeByte(value);
                 } else {
@@ -916,6 +891,346 @@ public class PlayerBot extends MainObject {
 
         }
 
+    }
+
+    public void attackTarget(MainObject focus, int idxSkill, LvSkill temp, int type) throws IOException {
+
+
+        if (focus == null || isdie || isStunes(true)) {
+            return;
+        }
+
+
+        if (Math.abs(x - focus.x) > 300 || Math.abs(y - focus.y) > 300) {
+            return;
+        }
+
+
+        EffTemplate ef;
+        long dame = getBaseDamage();
+        float DamePlus = 0;
+        boolean xuyengiap = getPierce() > Util.random(10_000);
+
+        // <editor-fold defaultstate="collapsed" desc="Get Dame default...">
+        if (type == 0) {
+            int tempDameProp = getDameProp(0);
+            int dameProp = tempDameProp - (int) (xuyengiap ? 0 : tempDameProp * 0.0001 * focus.getDefensePercent(16));
+            dame += Math.max(dameProp, 0);
+        } else if (type == 1) {
+            switch (clazz) {
+                case 0: {
+                    int tempDameProp = getDameProp(2);
+                    int dameProp = tempDameProp
+                            - (int) (xuyengiap ? 0 : tempDameProp * 0.0001 * focus.getDefensePercent(18));
+                    dame += Math.max(dameProp, 0);
+                    break;
+                }
+                case 1: {
+                    int tempDameProp = getDameProp(4);
+                    int dameProp = tempDameProp
+                            - (int) (xuyengiap ? 0 : tempDameProp * 0.0001 * focus.getDefensePercent(20));
+                    dame += Math.max(dameProp, 0);
+                    break;
+                }
+                case 2: {
+                    int tempDameProp = getDameProp(1);
+                    int dameProp = tempDameProp
+                            - (int) (xuyengiap ? 0 : tempDameProp * 0.0001 * focus.getDefensePercent(17));
+                    dame += Math.max(dameProp, 0);
+                    break;
+                }
+                case 3: {
+                    int tempDameProp = getDameProp(3);
+                    int dameProp = tempDameProp
+                            - (int) (xuyengiap ? 0 : tempDameProp * 0.0001 * focus.getDefensePercent(19));
+                    dame += Math.max(dameProp, 0);
+                    break;
+                }
+            }
+        } else {
+            dame += getDameProp(0);
+        }
+        // </editor-fold>
+
+        // <editor-fold defaultstate="collapsed" desc="Skill...">
+
+        if (idxSkill == 19 && clazz == 1) {
+            for (Option op : temp.minfo) {
+                if (op.id == 4) {
+                    dame += op.getParam(0);
+                }
+                if (op.id == 11) {
+                    dame += dame * (op.getParam(0) / 100) / 100;
+                }
+            }
+
+            if (temp.per_Sub_Eff > 0 && Util.random(100) < temp.per_Sub_Eff) {
+                long dotDuration = (long) temp.time_Sub_Eff * 1000L;
+                if (dotDuration <= 0) dotDuration = 5000L; // default 5 detik
+                int dotDamagePerTick = (int) Math.max(1, dame / 5); // 20% dame per tick
+                focus.addEffectDefault(StrucEff.BongDoc, dotDamagePerTick, System.currentTimeMillis() + dotDuration);
+            }
+        } else {
+            for (int i = temp.minfo.length - 1; i >= 0; i--) {
+                Option op = temp.minfo[i];
+                if (type == 0) {
+                    if (op.id == 0) {
+                        dame += op.getParam(0);
+                    }
+                    if (op.id == 7) {
+                        dame += dame * (op.getParam(0) / 100) / 100;
+                    }
+                } else {
+                    if (op.id == 1 || op.id == 2 || op.id == 3 || op.id == 4) {
+                        dame += op.getParam(0);
+                    }
+                    if (op.id == 9 || op.id == 10 || op.id == 11 || op.id == 8) {
+                        dame += dame * (op.getParam(0) / 100) / 100;
+                    }
+                }
+            }
+        }
+
+
+        // </editor-fold>
+        // <editor-fold defaultstate="collapsed" desc="kuda...">
+        if (mount != null) {
+            if (mount.getType() == 3) {
+                DamePlus += 0.2F;
+            } else if (mount.getType() == 5) {
+                DamePlus += 0.4F;
+            } else if (mount.getType() == 11 || mount.getType() == 12) {
+                DamePlus += 0.1F;
+            } else if ((mount.getType() == 20 && mount.getPart() == 114)
+                    || (mount.getType() == 22 && mount.getPart() == 117)) {
+                DamePlus += 0.15F;
+            } else if ((mount.getType() == 20 && mount.getPart() == 116)) {
+                DamePlus += 0.35F;
+            }
+        }
+        // </editor-fold>
+        List<Float> giamdame = new ArrayList<>();
+        ef = getEffectDefault(3);
+        if (ef != null) {
+            giamdame.add((float) 0.2);
+
+        }
+
+
+        // <editor-fold defaultstate="collapsed" desc="Kekuatan sayap...">
+
+        EffTemplate temp2 = getEffectDefault(StrucEff.PowerWing);
+        if (temp2 == null) {
+            PlayerWear it = data.getItemIndex(10);
+            if (it != null) {
+                int percent = 0;
+                int time = 0;
+                for (Option op : it.getOption()) {
+                    if (op.id == 41) {
+                        percent = op.getParam(it.getTier());
+                    } else if (op.id == 42) {
+                        time = op.getParam(it.getTier());
+                    }
+                }
+                if (percent > Util.random(10_000)) {
+                    //
+                    addEffectDefault(StrucEff.PowerWing, 1000, time);
+                    //
+                    Message mw = new Message(40);
+                    mw.writer().writeByte(0);
+                    mw.writer().writeByte(1);
+                    mw.writer().writeShort(objectId);
+                    mw.writer().writeByte(21);
+                    mw.writer().writeInt(time);
+                    mw.writer().writeShort(objectId);
+                    mw.writer().writeByte(0);
+                    mw.writer().writeByte(30);
+                    byte[] id__ = new byte[]{7, 8, 9, 10, 11, 15, 0, 1, 2, 3, 4, 14};
+                    int[] par__ = new int[]{2000, 2000, 2000, 2000, 2000, 2000,
+                            2 * (getStatInfo(0) / 10), 2 * (getStatInfo(1) / 10),
+                            2 * (getStatInfo(2) / 10), 2 * (getStatInfo(3) / 10),
+                            2 * (getStatInfo(4) / 10), 2 * (getStatInfo(14) / 10)};
+                    mw.writer().writeByte(id__.length);
+                    //
+                    for (int i = 0; i < id__.length; i++) {
+                        mw.writer().writeByte(id__[i]);
+                        mw.writer().writeInt(par__[i]);
+                    }
+                    //
+                    MapService.sendMsgPlayerInside(map, this, mw, true);
+                    mw.cleanup();
+                }
+            }
+        } else {
+            DamePlus += 0.2;
+        }
+
+
+        // </editor-fold>
+        ef = getEffectDefault(53);
+        int hpmax = getMaxHP();
+        int HoiHP = 0;
+        if (ef != null && hp < hpmax) {
+            HoiHP += hpmax / 100;
+        }
+
+
+        giamdame.add((float) (focus.getTotalItemParam(80) * 0.0001));
+
+
+        dame += (long) (dame * DamePlus);
+
+        int def = focus.getDefBase();
+
+        if (dame > 2_000_000_000) {
+            dame = 2_000_000_000;
+        }
+        dame -= (long) (dame * 0.5);
+
+
+        List<Eff_TextFire> ListEf = new ArrayList<>();
+        ListEf.add(new Eff_TextFire(0, (int) dame));
+
+        if (xuyengiap) {
+            ListEf.add(new Eff_TextFire(1, (int) dame));
+        } else if (getCrit() > Util.random(10_000)) {
+            // dame *= 2;
+            dame += dame * 1;
+            if (dame > 2_000_000_000) {
+                dame = 2_000_000_000;
+            }
+            ListEf.add(new Eff_TextFire(4, (int) dame));
+        }
+
+        focus.hp -= (int) dame;
+
+
+        if (focus.hp <= 0) {
+
+            boolean inGracePeriod = focus.isPlayer() && focus.getEffectDefault(-130) != null;
+            if (focus.isPlayer()) {
+                focus.hp = 5;
+                focus.isdie = false;
+                focus.addEffectDefault(-130, 1, System.currentTimeMillis() + 1500);
+            } else if (inGracePeriod) {
+                focus.hp = 1;
+                focus.isdie = false;
+            } else {
+
+                focus.setDie(map, this);
+
+                if (focus.isPlayer()) {
+                    MapService.Player_Die(map, focus, this, true);
+
+                    if (Manager.gI().useLua && NativeLua.isLoaded()) {
+                        Player localPlayer = (Player) focus;
+                        Boolean isHandleByLua = JavaToLua.call("core.LuaBridge.onPlayerDie", new Object[]{localPlayer});
+                        if (isHandleByLua != null && isHandleByLua) {
+                            return;
+                        }
+                    }
+
+                    if (GameMap.isMobaMap(map.mapId)) {
+                        var player = (Player) focus;
+                        Match match = MobaManager.getInstance().getMatch(player);
+                        if (match != null) {
+                            match.onPlayerDie(player, this);
+                        }
+                    }
+                } else {
+                    MapService.MainObj_Die(map, null, focus, true);
+                }
+
+            }
+
+        }
+        long finalDamage = dame;
+        team.getMatch().forEachPlayer(player -> {
+            try {
+
+                Message m = new Message(9);
+                m.writer().writeShort(objectId);
+                m.writer().writeByte(idxSkill);
+                m.writer().writeByte(1);
+                m.writer().writeShort(focus.objectId);
+                m.writer().writeInt((int) finalDamage); // dame
+                m.writer().writeInt(focus.hp); // hp mob after
+
+                m.writer().writeByte(ListEf.size());
+                for (Eff_TextFire et : ListEf) {
+
+                    m.writer().writeByte(et.type);
+                    m.writer().writeInt(et.dame);
+
+                }
+
+                m.writer().writeInt(hp);
+                m.writer().writeInt(mp);
+                m.writer().writeByte(11);
+                m.writer().writeInt(0);
+
+                player.conn.addmsg(m);
+            } catch (IOException ignore) {
+            }
+        });
+
+
+    }
+
+    public void updateAI() {
+        if (isdie || team == null || waypoints == null) return;
+
+        long now = System.currentTimeMillis();
+        long elapsed = Math.min(now - lastTick, TimeUnit.SECONDS.toMillis(1));
+        int step = (int) (SPEED * elapsed / TimeUnit.SECONDS.toMillis(1));
+
+        // not enough time passed to move 1 pixel: wait
+        if (step < 1) return;
+        lastTick = now;
+
+        Match match = team.getMatch();
+
+        // Attack the turret if it is in range
+        Building target = match.getNextBuilding(team, lane);
+        if (target != null) {
+
+            if (Math.abs(target.x - x) <= ATTACK_RANGE && Math.abs(target.y - y) <= ATTACK_RANGE) {
+
+                if (now - lastAttack >= ATTACK_DELAY) {
+                    lastAttack = now;
+
+
+                    try {
+                        LvSkill lv = skills[0].mLvSkill[Math.min(1, skills[0].mLvSkill.length - 1)];
+                        attackTarget(target, 0, lv, 2);
+
+                    } catch (Exception ignore) {
+                    }
+                }
+                return;
+            }
+        }
+
+
+        // Otherwise walk to the next waypoint
+        int[] wp = waypoints[waypointIndex];
+        long dx = wp[0] - x;
+        long dy = wp[1] - y;
+        long dist = (long) Math.sqrt(dx * dx + dy * dy);
+
+        if (dist <= step) {
+            x = (short) wp[0];
+            y = (short) wp[1];
+            if (waypointIndex < waypoints.length - 1) waypointIndex++;
+        } else {
+            x += (short) (dx * step / dist);
+            y += (short) (dy * step / dist);
+        }
+
+        if (now - lastSync >= SYNC_INTERVAL) {
+            lastSync = now;
+            match.forEachPlayer(this::move);
+        }
     }
 
 }

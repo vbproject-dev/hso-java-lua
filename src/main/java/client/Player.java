@@ -16,6 +16,7 @@ import java.util.stream.IntStream;
 
 import com.google.gson.JsonArray;
 import core.*;
+import game.event.pvp.Rank;
 import game.guild.Guild;
 import game.items.ItemManager;
 import game.quest.PlayerQuest;
@@ -59,7 +60,7 @@ import static utils.JsonUtil.array;
 import static utils.JsonUtil.toJson;
 
 @Slf4j
-public class Player extends Body {
+public class Player extends Body  {
 
     /**
      * Escape tanda kutip tunggal & backslash sebelum menyisipkan sebuah string ke
@@ -307,6 +308,11 @@ public class Player extends Body {
     @Setter
     private Integer currentShopPriceType;
 
+    // Moba Rank
+    @Getter
+    private Rank rank = new Rank();
+
+
     public void ResetCreateItemStar() {
         isCreateItemStar = false;
         ClazzItemStar = -1;
@@ -514,6 +520,8 @@ public class Player extends Body {
             group_king_cup = rs.getInt("group_king_cup");
             type_reward_king_cup = rs.getByte("type_reward_king_cup");
             bye_count_king_cup = rs.getInt("bye_count_king_cup");
+            rank.setPoints(rs.getInt("moba_points"));
+
             short it_name_ = rs.getShort("id_name");
             if (it_name_ != -1) {
                 id_name = (short) (ItemTemplate3.item.get(it_name_).getPart() + 41);
@@ -1495,6 +1503,7 @@ public class Player extends Body {
             a += ",`group_king_cup` = " + group_king_cup;
             a += ",`type_reward_king_cup` = " + type_reward_king_cup;
             a += ",`bye_count_king_cup` = " + bye_count_king_cup;
+            a += ",`moba_points` = " + rank.getPoints();
             // a += ",`body_effect_id` = " + bodyEffectId; // kolom belum ada di DB
             // a += ",`leg_effect_id` = " + legEffectId; // kolom belum ada di DB
             if (ps.executeUpdate("UPDATE `player` SET " + a + " WHERE `id` = " + this.objectId + ";") > 0) {
@@ -2908,5 +2917,6 @@ public class Player extends Body {
     public short getLevel() {
         return level;
     }
+
 
 }
