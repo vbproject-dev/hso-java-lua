@@ -5,15 +5,12 @@ import ai.MobAi;
 import core.*;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
 import static core.Service.send_notice_nobox_white;
 
 import core.lua.JavaToLua;
-import core.lua.LuaToJava;
 import core.lua.NativeLua;
 import event_daily.MoLy;
-import event_daily.Battlefield;
 import game.ai.AiManager;
 import game.ai.PlayerBot;
 import game.event.GameEventManager;
@@ -22,7 +19,14 @@ import game.event.kemerdekaan.PersimpanganKematian;
 import game.event.halloween.HalloweenEvent;
 import game.event.halloween.GerbangArwah;
 import game.event.halloween.KristalArwahEvent;
+
+import game.event.natal.ChristmasEvent;
+import game.event.natal.GerbangNatal;
+import game.event.natal.PohonNatalEvent;
+
+import game.event.pvp.Match;
 import game.event.pvp.MobaManager;
+
 import game.guild.GuildService;
 import game.pvp.PvpManager;
 import client.io.Message;
@@ -383,9 +387,18 @@ public class MessageHandler {
 
                 // FIX Halloween: id NPC dikirim ke client sebagai BYTE (-128..127).
                 // NPC -131..-135 ter-wrap jadi 125..121 di wire; kembalikan ke id asli.
-                if (npcId >= 121 && npcId <= 125) {
+                // NPC Natal -136..-142 ter-wrap jadi 120..114 (rentang diperluas).
+                final int npcIdRaw = npcId;
+                if (npcId >= 114 && npcId <= 125) {
                     npcId -= 256;
                 }
+                // Cadangan: id NPC event baru (< -128) ter-wrap jadi positif. Kalau id positif
+                // itu tidak ada di tabel npc tapi versi (id - 256) ada, pakai id aslinya.
+                if (npcId > 0 && game.map.MapManager.getInstance().getNpcData(npcId) == null
+                        && game.map.MapManager.getInstance().getNpcData(npcId - 256) != null) {
+                    npcId -= 256;
+                }
+                System.out.println("[NPC-CLICK] raw=" + npcIdRaw + " resolved=" + npcId); // sementara, hapus setelah tes
 
                 GlobalEvent globalEvent = GameEventManager.gI().getGlobalEvent(npcId);
                 if (globalEvent != null) {
@@ -466,6 +479,17 @@ public class MessageHandler {
                         conn.addmsg(mw);
                         mw.cleanup();
                     }
+                } else if (conn.p.map.mapId == GerbangNatal.MAP_ID) {
+                    // Sama seperti Gerbang Arwah, untuk event Natal (Gerbang Natal).
+                    GerbangNatal ev = GameEventManager.gI().getEvent(GerbangNatal.class);
+                    if (ev != null && ev.isRunning()) {
+                        Message mw = new Message(76);
+                        mw.writer().writeByte(4); // TODO: tipe cuaca salju? konfirmasi ke tim client
+                        mw.writer().writeShort(-1);
+                        mw.writer().writeShort(-1);
+                        conn.addmsg(mw);
+                        mw.cleanup();
+                    }
                 }
                 MobaManager.getInstance().onEnter(conn.p);
                 break;
@@ -500,6 +524,13 @@ public class MessageHandler {
                     } else if (MapService.isCelebrationMeteorId(reqId)) {
                         MapService.sendCelebrationMeteorInfo(conn, reqId);
                     }
+                } else if (conn.p.map.mapId == GerbangNatal.MAP_ID) {
+                    GerbangNatal ev = GameEventManager.gI().getEvent(GerbangNatal.class);
+                    if (ev != null && ev.getKristal() != null && reqId == PohonNatalEvent.POHON_VISUAL_ID) {
+                        ev.getKristal().sendPohonInfo(conn);
+                    } else if (MapService.isCelebrationMeteorId(reqId)) {
+                        MapService.sendCelebrationMeteorInfo(conn, reqId);
+                    }
                 } else {
                     // FIX: dulu request -44 di map manapun selain 48/117 tidak
                     // dijawab sama sekali, sehingga objek visual perayaan
@@ -515,15 +546,10 @@ public class MessageHandler {
             case 5: {
                 // int id = Short.toUnsignedInt(m.reader().readShort());
                 int id = m.reader().readShort();
+
+
                 if (id < 0) {
-                    // Dulu cuma id >= -1000 yg dicek di sini. Padahal counter mob/clone
-                    // (Manager.get_index_mob_new()) turun bebas dari -20 sampai -5000
-                    // sebelum wrap balik ke -20. Jadi objectId clone/mob yg kebetulan
-                    // < -1000 (gampang kejadi di server yg udah lama nyala) gagal
-                    // dikonversi ke unsigned int di bawah, dan gak pernah ketemu waktu
-                    // dicocokkan ke cloneList (yg objectId-nya disimpan dlm bentuk
-                    // unsigned) — makanya clone tambang jadi tidak pernah dikirim
-                    // data visualnya ke client (invisible), walau tetap hidup di server.
+
                     for (MobAi temp : conn.p.map.Ai_entrys) {
                         if (temp != null && temp.objectId == id) {
                             temp.send_in4(conn.p);
@@ -534,11 +560,21 @@ public class MessageHandler {
                 }
 
                 if (id >= 10_000) {
-                    PlayerBot bot = AiManager.getInstance().get(id);
-                    if (bot != null) {
-                        bot.sendBotInfo(conn.p);
-                        return;
+                    Match match = MobaManager.getInstance().getMatch(conn.p);
+                    if (match != null) {
+                        var guard = match.getMinion(id);
+                        if (guard != null) {
+                            guard.sendBotInfo(conn.p);
+                        }
+                    }else {
+
+                        PlayerBot bot = AiManager.getInstance().get(id);
+                        if (bot != null) {
+                            bot.sendBotInfo(conn.p);
+                        }
                     }
+
+                    return;
                 }
 
                 Player p0 = null;
@@ -572,9 +608,6 @@ public class MessageHandler {
                                     temp.objectId, conn.user, e);
                         }
                     }
-
-                } else if (GameMap.isBattlefieldMap(conn.p.map.mapId)) {
-                    Battlefield.gI().get_ai(conn.p, id);
                 } else {
                     Message m3 = new Message(8);
                     m3.writer().writeShort(id);
@@ -809,6 +842,11 @@ public class MessageHandler {
         if (halloweenEvent != null && !halloweenEvent.shouldBeRemoved()) {
             Service.send_notice_nobox_yellow(conn,
                 "🎃 Malam Suro ini sangat berbahaya!, Aku Ratu Rangda memberi tugas untukmu, Gerbang pemisah telah rusak! banyak jiwa jahat berkeliaran! aku mohon bantuanmu Ksatria!!");
+        }
+        ChristmasEvent christmasEvent = GameEventManager.gI().getEvent(ChristmasEvent.class);
+        if (christmasEvent != null && !christmasEvent.shouldBeRemoved()) {
+            Service.send_notice_nobox_yellow(conn,
+                "🎄 Selamat Natal, Ksatria! Grinch mengancam Pohon Natal desa! Temui Nenek Santa, Elf, dan Penjaga Gerbang Natal untuk membantu menyelamatkan Natal!");
         }
         // ──────────────────────────────────────────────────────────────────────
 

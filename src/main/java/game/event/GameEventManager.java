@@ -8,8 +8,14 @@ import game.event.halloween.HalloweenEvent;
 import game.event.halloween.MalamSuroAmbush;
 import game.event.halloween.GerbangArwah;
 import game.event.natal.ChristmasEvent;
+
 import game.event.natal.NatalMonster;
+
+import game.event.natal.GerbangNatal;
+import game.event.natal.GrinchAmbush;
+
 import game.event.pvp.Moba;
+
 import game.event.spin.GemSpin;
 import game.event.spin.GoldSpin;
 import core.Manager;
@@ -47,10 +53,12 @@ public class GameEventManager {
         if (m.event_gold_spin) addEvent(new GoldSpin());
         if (m.event_gem_spin) addEvent(new GemSpin());
         if (m.event_christmas) addEvent(new ChristmasEvent());
-        if (m.event_natal_monster) addEvent(new NatalMonster());
         if (m.event_halloween) addEvent(new HalloweenEvent());
         if (m.event_malam_suro_ambush) addEvent(new MalamSuroAmbush());
         if (m.event_gerbang_arwah) addEvent(new GerbangArwah());
+        // Sub-event Natal (padanan Halloween): Grinch dadakan + Gerbang Natal (wave defense)
+        if (m.event_grinch_ambush) addEvent(new GrinchAmbush());
+        if (m.event_gerbang_natal) addEvent(new GerbangNatal());
         if (m.event_kemerdekaan) addEvent(new KemerdekaanEvent());
         if (m.event_persimpangan_kematian) addEvent(new PersimpanganKematian());
         if (m.event_kemerdekaan_gems_pagi) addEvent(new KemerdekaanGemsPagi());
@@ -106,6 +114,10 @@ public class GameEventManager {
         if (ge != null && isActive(ge)) return true;
         return switch (npcId) {
             case -120 -> isSeasonActive(ChristmasEvent.class); // Santa
+            // Rusa, Elf, Manusia Salju, Nenek Santa: musim Natal
+            case -136, -137, -138, -140, -141, -142 -> isSeasonActive(ChristmasEvent.class);
+            // Gerbang Natal: musim Natal AKTIF + flag gerbang_natal ON
+            case -139 -> isSeasonActive(ChristmasEvent.class) && isFlagOn(GerbangNatal.class);
             case -121, -122, -123 -> isSeasonActive(KemerdekaanEvent.class); // Paskibraka, Pak Lurah, Nenek Merdeka
             // Penjaga Persimpangan: butuh musim Kemerdekaan AKTIF + flag persimpangan ON
             case -126 -> isSeasonActive(KemerdekaanEvent.class) && isFlagOn(PersimpanganKematian.class);

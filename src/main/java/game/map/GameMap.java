@@ -1951,7 +1951,8 @@ public class GameMap {
         // diganti ke 120 — mismatch ini bikin mob/kristal Halloween cuma
         // kelihatan dalam radius 200 dari player (sama seperti map biasa),
         // bukan selalu terlihat seperti map 117.
-        return id == 102 || id == 117 || id == 120;
+        // id 121 = map event "Gerbang Natal" (Natal), aturan sama seperti Gerbang Arwah.
+        return id == 102 || id == 117 || id == 120 || id == 121;
     }
 
     public static boolean isBattlefieldMap(byte id) {

@@ -2746,4 +2746,12 @@ public class Service {
         } catch (Exception ignore) {}
     }
 
+    public static void removeActor(Player player, byte type, int objectId) {
+        try {
+            Message message = new Message(90);
+            message.writer().writeByte(type);
+            message.writer().writeShort(objectId);
+            player.conn.addmsg(message);
+        } catch (IOException ignore) {}
+    }
 }

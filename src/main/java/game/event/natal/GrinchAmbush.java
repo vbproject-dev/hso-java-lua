@@ -21,11 +21,11 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 @Slf4j
-public class NatalMonster extends GameEvent {
+public class GrinchAmbush extends GameEvent {
 
     // ── Konstanta timing ──────────────────────────────────────────────────────
-    private static final int SPAWN_INTERVAL_MIN_SEC = 7200; // 3 menit
-    private static final int SPAWN_INTERVAL_MAX_SEC = 7200; // 8 menit
+    private static final int SPAWN_INTERVAL_MIN_SEC = 7200; // 2 jam
+    private static final int SPAWN_INTERVAL_MAX_SEC = 7200; // 2 jam
     private static final int AMBUSH_LIFETIME_SEC     = 300; // 5 menit: kalau gak ada yang bunuh, hantu hilang begitu saja
 
     // set map_id yang boleh kedatangan hantu ambush. Kosong = semua map boleh.
@@ -38,17 +38,17 @@ public class NatalMonster extends GameEvent {
     private static final int RETRY_FAIL_SEC = 30;
 
     // ── Konstanta mob ────────────────────────────────────────────────────────
-    private static final short AMBUSH_MOB_TEMPLATE_ID = 223; 
+    private static final short AMBUSH_MOB_TEMPLATE_ID = 246; 
     private static final int   AMBUSH_HP     = 400_000;
     private static final int   AMBUSH_DAMAGE = 25_000;
     private static final int   AMBUSH_DEF    = 6_000;
-    private static final int   AMBUSH_OBJECT_ID = 29_999; // cuma 1 ambush aktif -> aman pakai id tetap
+    private static final int   AMBUSH_OBJECT_ID = 29_998; // cuma 1 ambush aktif -> aman pakai id tetap
 
     // ── Hadiah ───────────────────────────────────────────────────────────────
-    public static final short KOTAK_ID           = 475;
+    public static final short TOKEN_ID           = 478;
     public static final byte  ITEM_CAT_MATERIAL  = 7;
-    private static final int  KOTAK_DROP_MIN     = 5;
-    private static final int  KOTAK_DROP_MAX     = 10;
+    private static final int  TOKEN_DROP_MIN     = 5;
+    private static final int  TOKEN_DROP_MAX     = 10;
 
     // Hadiah Gems (permata) — tiap penyerang dapat jumlah acak di rentang ini.
     // Ubah angkanya sesuai ekonomi server kamu. Set keduanya 0 kalau mau
@@ -65,9 +65,9 @@ public class NatalMonster extends GameEvent {
     private long     spawnedAt;
     private int      nextSpawnCountdown = SPAWN_INTERVAL_MIN_SEC;
 
-    public NatalMonster() {
+    public GrinchAmbush() {
         super(
-            "Malam Suro - Teror Dadakan",
+            "Natal - Serangan Grinch",
             EnumSet.allOf(DayOfWeek.class),
             List.of(new TimeEvent(LocalTime.of(18, 0), LocalTime.of(22, 0)))
         );
@@ -77,26 +77,26 @@ public class NatalMonster extends GameEvent {
 
     @Override
     protected boolean isEnabled() {
-        return Manager.gI().event_natal_monster;
+        return Manager.gI().event_grinch_ambush;
     }
 
     @Override
     protected void onStart() {
         nextSpawnCountdown = randomIntervalSec();
-        log.info("[NatalMonster] Dimulai, ambush pertama dalam {} detik.", nextSpawnCountdown);
+        log.info("[GrinchAmbush] Dimulai, ambush pertama dalam {} detik.", nextSpawnCountdown);
     }
 
     @Override
     protected void onEnd() {
         if (activeGhost != null) {
-            broadcastAll("Kabut mistis mereda... teror malam ini berakhir.");
+            broadcastAll("Salju mulai reda... ancaman Grinch malam ini berakhir.");
         }
         despawnGhost();
     }
 
     @Override
     protected void onUpdate() {
-
+        // Sub-event ini cuma jalan selama ChristmasEvent memang lagi musimnya.
         ChristmasEvent christmas = GameEventManager.gI().getEvent(ChristmasEvent.class);
         if (christmas == null || christmas.shouldBeRemoved()) return;
 
@@ -117,7 +117,7 @@ public class NatalMonster extends GameEvent {
         }
 
         if (System.currentTimeMillis() - spawnedAt > AMBUSH_LIFETIME_SEC * 1000L) {
-            broadcastAll("Sosok di " + ghostMap.name + " menghilang begitu saja ke dalam kabut...");
+            broadcastAll("Grinch di " + ghostMap.name + " kabur membawa karung curiannya...");
             despawnGhost();
         }
     }
@@ -143,13 +143,13 @@ public class NatalMonster extends GameEvent {
     private boolean trySpawnGhost() {
         GameMap targetMap = pickRandomAmbushMap();
         if (targetMap == null) {
-            log.warn("[NatalMonster] Tidak ada map valid di AMBUSH_MAP_IDS yang ter-load.");
+            log.warn("[GrinchAmbush] Tidak ada map valid di AMBUSH_MAP_IDS yang ter-load.");
             return false;
         }
 
         MobTemplate tpl = MobTemplate.getMob(AMBUSH_MOB_TEMPLATE_ID);
         if (tpl == null) {
-            log.error("[NatalMonster] mob_template_id={} tidak ditemukan di monster_template.", AMBUSH_MOB_TEMPLATE_ID);
+            log.error("[GrinchAmbush] mob_template_id={} tidak ditemukan di monster_template.", AMBUSH_MOB_TEMPLATE_ID);
             return false;
         }
 
@@ -180,9 +180,9 @@ public class NatalMonster extends GameEvent {
         spawnedAt   = System.currentTimeMillis();
 
         // Notice ke SELURUH server (semua pemain online), sebut nama map-nya.
-        broadcastAll("Hantu Malam Suro muncul di " + targetMap.name
+        broadcastAll("Grinch muncul di " + targetMap.name
                 + "! Kalahkan sebelum " + (AMBUSH_LIFETIME_SEC / 60) + " menit, atau dia menghilang.");
-        log.info("[NatalMonster] Hantu muncul di map {} (id={}, zone={}) x={} y={}.",
+        log.info("[GrinchAmbush] Grinch muncul di map {} (id={}, zone={}) x={} y={}.",
                 targetMap.name, targetMap.mapId, targetMap.zoneId, pos[0], pos[1]);
         return true;
     }
@@ -203,8 +203,8 @@ public class NatalMonster extends GameEvent {
         for (Player p : new CopyOnWriteArrayList<>(map.players)) {
             if (!mob.top_dame.containsKey(p.name)) continue;
 
-            short qty = (short) Util.nextInt(KOTAK_DROP_MIN, KOTAK_DROP_MAX);
-            p.item.add_item_bag47(KOTAK_ID, qty, ITEM_CAT_MATERIAL);
+            short qty = (short) Util.nextInt(TOKEN_DROP_MIN, TOKEN_DROP_MAX);
+            p.item.add_item_bag47(TOKEN_ID, qty, ITEM_CAT_MATERIAL);
 
             // Hadiah gems: updateGem() sekaligus mengirim update saldo ke client.
             int gemQty = (GEM_DROP_MAX > 0) ? Util.nextInt(GEM_DROP_MIN, GEM_DROP_MAX) : 0;
@@ -218,14 +218,14 @@ public class NatalMonster extends GameEvent {
                 if (gemQty > 0) {
                     Service.Show_open_box_notice_item(
                         p, "Kamu Mendapatkan",
-                        new short[]{KOTAK_ID, GEM_NOTICE_ID},
+                        new short[]{TOKEN_ID, GEM_NOTICE_ID},
                         new int[]{qty, gemQty},
                         new short[]{ITEM_CAT_MATERIAL, GEM_NOTICE_TYPE}
                     );
                 } else {
                     Service.Show_open_box_notice_item(
                         p, "Kamu Mendapatkan",
-                        new short[]{KOTAK_ID},
+                        new short[]{TOKEN_ID},
                         new int[]{qty},
                         new short[]{ITEM_CAT_MATERIAL}
                     );
@@ -233,7 +233,7 @@ public class NatalMonster extends GameEvent {
             } catch (IOException ignore) {}
         }
 
-        broadcastAll("Hantu Malam Suro di " + map.name + " berhasil ditumpas! Jimat & Gems dibagikan ke penyerangnya.");
+        broadcastAll("Grinch di " + map.name + " berhasil ditumpas! Material Natal & Gems dibagikan ke penyerangnya.");
     }
 
     // ── Helper ───────────────────────────────────────────────────────────────
@@ -253,7 +253,7 @@ public class NatalMonster extends GameEvent {
         List<Integer> ids = new ArrayList<>(byMap.keySet());
         int pickedId = ids.get(Util.nextInt(ids.size()));
         List<GameMap> zones = byMap.get(pickedId);
-        log.info("[NatalMonster] Map ter-load dari whitelist {} -> terpilih {}", ids, pickedId);
+        log.info("[GrinchAmbush] Map ter-load dari whitelist {} -> terpilih {}", ids, pickedId);
         return zones.get(Util.nextInt(zones.size()));
     }
 

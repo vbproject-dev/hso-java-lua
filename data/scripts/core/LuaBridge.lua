@@ -171,7 +171,10 @@ function LuaBridge.onConnected(session)
 end
 
 function LuaBridge.onDisconnected(session)
-    log("%s DISCONNECTED FROM SERVER", session.p and session.p.name or session.ip)
+    local match = Java.callStatic("game.event.pvp.MobaManager", "getInstance"):getMatch(session.p)
+    if match then
+        match:onDisconnected(session.p)
+    end
 end
 
 function LuaBridge.onAttack(player, target, damage)

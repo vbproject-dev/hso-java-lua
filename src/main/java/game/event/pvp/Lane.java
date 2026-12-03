@@ -34,5 +34,19 @@ public enum Lane {
         return type == Type.BLUE ? blueTurrets : redTurrets;
     }
 
+    public int[][]
+    getMinionPath(Type type) {
+        if (this == BASE) return new int[0][];
 
+        Type enemy = type == Type.BLUE ? Type.RED : Type.BLUE;
+        int[][] own = getTurrets(type);
+        int[][] foe = getTurrets(enemy);
+
+        return new int[][] {
+                BASE.getTurrets(type)[0],
+                own[0], own[1], own[2],     // own turrets, near base to far
+                foe[2], foe[1], foe[0],     // enemy turrets, far to near base
+                BASE.getTurrets(enemy)[0]
+        };
+    }
 }

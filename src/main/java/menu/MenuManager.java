@@ -18,6 +18,7 @@ import game.event.btf.Team;
 
 import game.event.kemerdekaan.PersimpanganKematian;
 import game.event.halloween.GerbangArwah;
+import game.event.natal.GerbangNatal;
 import game.items.ExchangeService;
 import game.items.ItemManager;
 import game.items.compensation.CompensationManager;
@@ -1259,6 +1260,42 @@ public class MenuManager {
                     GerbangArwah event = GameEventManager.gI().getEvent(GerbangArwah.class);
                     if (event == null) {
                         p.sendNoticeBox("Event Gerbang Arwah tidak ditemukan.");
+                        return;
+                    }
+                    p.sendNoticeBox(event.adminReloadWaves());
+                })
+                .item("Buka Gerbang Natal", p -> {
+                    if (p.conn.ac_admin < 5) {
+                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
+                        return;
+                    }
+                    GerbangNatal event = GameEventManager.gI().getEvent(GerbangNatal.class);
+                    if (event == null) {
+                        p.sendNoticeBox("Event Gerbang Natal tidak ditemukan.");
+                        return;
+                    }
+                    p.sendNoticeBox(event.adminForceStart());
+                })
+                .item("Tutup Gerbang Natal", p -> {
+                    if (p.conn.ac_admin < 5) {
+                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
+                        return;
+                    }
+                    GerbangNatal event = GameEventManager.gI().getEvent(GerbangNatal.class);
+                    if (event == null) {
+                        p.sendNoticeBox("Event Gerbang Natal tidak ditemukan.");
+                        return;
+                    }
+                    p.sendNoticeBox(event.adminForceEnd());
+                })
+                .item("Reload Wave Gerbang Natal (dari DB)", p -> {
+                    if (p.conn.ac_admin < 5) {
+                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
+                        return;
+                    }
+                    GerbangNatal event = GameEventManager.gI().getEvent(GerbangNatal.class);
+                    if (event == null) {
+                        p.sendNoticeBox("Event Gerbang Natal tidak ditemukan.");
                         return;
                     }
                     p.sendNoticeBox(event.adminReloadWaves());

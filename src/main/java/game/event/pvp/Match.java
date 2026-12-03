@@ -4,11 +4,13 @@ package game.event.pvp;
 import client.Player;
 import client.io.Message;
 import core.Service;
+import game.ai.PlayerBot;
 import game.map.GameMap;
 import game.map.MapService;
 import lombok.Getter;
 import model.map.Vgo;
 import template.MainObject;
+import utils.PathFinding;
 import utils.Timer;
 
 import java.io.IOException;
@@ -17,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 @Getter
 public class Match {
@@ -25,15 +28,20 @@ public class Match {
     private final GameMap map;
     private MobaState state = MobaState.PLAYING;
 
-    private final Map<Integer, Long> buildingAttackTimes = new HashMap<>();
-    private static final long BUILDING_ATTACK_DELAY = 3;
     private static final long MATCH_DURATION = TimeUnit.MINUTES.toSeconds(30);
     private long startTime;
+
+    private final PathFinding pathFinding;
+
+    private static final long WAVE_INTERVAL_MS = TimeUnit.MINUTES.toMillis(2);
+    private static final int MINIONS_PER_LANE = 1;
+    private long lastWave = 0;
+
 
     public Match(int id, List<Player> players, GameMap map, int teamSize) {
         this.id = id;
         this.map = map;
-
+        this.pathFinding = new PathFinding(map.mapData.getTileData());
         teams.put(Type.BLUE, new Team(this, Type.BLUE));
         teams.put(Type.RED, new Team(this, Type.RED));
 
@@ -50,20 +58,32 @@ public class Match {
 
     public void start() {
         startTime = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
+        lastWave = 0;
+
         for (Team team : teams.values()) {
             Type type = team.getType();
 
             for (Player player : team.getPlayers().values()) {
-
                 MapService.leave(player.map, player);
+
                 player.map = map;
                 player.x = (short) type.getSpawnX();
                 player.y = (short) type.getSpawnY();
                 player.xOld = player.x;
                 player.yOld = player.y;
                 player.typepk = team.getType().getFlag();
-                MapService.enter(player.map, player);
 
+                MapService.enter(player.map, player);
+            }
+        }
+
+    }
+
+    private void spawnWave() {
+        for (Team team : teams.values()) {
+            for (Lane lane : Lane.values()) {
+                if (lane == Lane.BASE) continue;
+                team.spawnLaneMinions(lane, MINIONS_PER_LANE);
             }
         }
     }
@@ -106,20 +126,24 @@ public class Match {
     }
 
     public void onEnter(Player player) {
-        // Send building info when player entered map
+
         for (Team team : teams.values()) {
             for (Building object : team.getBuildings()) {
                 object.sendBuildingInfo(player);
             }
+
+            for (PlayerBot object : team.getMinions()) {
+                object.move(player);
+            }
+
         }
 
-        Service.sendTime(player, "Berakhir Dalam", (int) MATCH_DURATION);
+        Service.sendTime(player, "Berakhir dalam", (int) MATCH_DURATION);
     }
 
     public void onBaseDestroyed(Building building) {
         Type winner = building.getTeam().getType() == Type.BLUE ? Type.RED : Type.BLUE;
-        Team winnerTeam = teams.get(winner);
-        end();
+        finish(winner);
     }
 
     public Building getBuilding(int id) {
@@ -134,25 +158,49 @@ public class Match {
         return null;
     }
 
-    public List<Player> getNearbyEnemies(Building building, int range) {
-        Team enemyTeam = teams.get(building.getTeam().getType() == Type.BLUE ? Type.RED : Type.BLUE);
-        List<Player> enemies = new ArrayList<>();
-        int rangeSq = range * range;
-
-        for (Player player : enemyTeam.getPlayers().values()) {
-            if (player.map != map) continue;
-
-            int dx = player.x - building.x;
-            int dy = player.y - building.y;
-
-            if (dx * dx + dy * dy <= rangeSq) {
-                enemies.add(player);
+    public PlayerBot getMinion(int id) {
+        for (Team team : teams.values()) {
+            for (PlayerBot object : team.getMinions()) {
+                if (object.objectId == id) {
+                    return object;
+                }
             }
         }
 
-        return enemies;
+        return null;
     }
 
+
+
+//    public List<Player> getNearbyEnemies(Building building, int range) {
+//        Team enemyTeam = teams.get(building.getTeam().getType() == Type.BLUE ? Type.RED : Type.BLUE);
+//        List<Player> enemies = new ArrayList<>();
+//        int rangeSq = range * range;
+//
+//        for (Player player : enemyTeam.getPlayers().values()) {
+//            if (player.map != map) continue;
+//
+//            int dx = player.x - building.x;
+//            int dy = player.y - building.y;
+//
+//            if (dx * dx + dy * dy <= rangeSq) {
+//                enemies.add(player);
+//            }
+//        }
+//
+//        return enemies;
+//    }
+
+
+    public void notif(String msg) {
+        try {
+            Message m = new Message(53);
+            m.writer().writeUTF(msg);
+            m.writer().writeByte(1);
+            broadcast(m);
+        } catch (IOException ignore) {
+        }
+    }
 
     public void broadcast(Message msg) {
         for (Team team : teams.values()) {
@@ -162,26 +210,55 @@ public class Match {
         }
     }
 
+    public void forEachPlayer(Consumer<Player> action) {
+        for (Team team : teams.values()) {
+            team.getPlayers().values().forEach(action);
+        }
+    }
+
+    private void finish(Type winnerType) {
+        if (state == MobaState.ENDED) return;
+
+        Team winner = teams.get(winnerType);
+        Team loser = getEnemyTeam(winnerType);
+
+        winner.addRankPoints(20);
+        loser.addRankPoints(-10);
+
+        notif(String.format("Tim %s memenangkan pertandingan! +20 Poin Rank",
+                winnerType.name()));
+
+        end();
+    }
+
     public void end() {
+
         if (state == MobaState.ENDED) return;
         state = MobaState.ENDED;
+        forEachPlayer(player ->    Service.sendTime(player, "Kembali ke kota dalam", 15));
+        Timer.countdown(TimeUnit.SECONDS.toMillis(15), null, () -> {
+                    for (Team team : teams.values()) {
+                        for (Player player : team.getPlayers().values()) {
+                            MapService.leave(player.map, player);
+                            player.typepk = -1;
+                            Service.sendTime(player, "", 0);
 
-        for (Team team : teams.values()) {
-            for (Player player : team.getPlayers().values()) {
-                MapService.leave(player.map, player);
-                player.typepk = -1;
-                Service.sendTime(player, "", 0);
-                MapService.leave(player.map, player);
+                            try {
+                                player.changeMap(player, Vgo.create(player, 1, 432, 354));
+                            } catch (IOException ignore) {
+                            }
+                        }
+                    }
 
+                    for (Team team : teams.values())
+                        team.clear();
 
-                try {
-                    player.changeMap(player, Vgo.create(player, 1, 432, 354));
-                } catch (IOException ignore) {
+                    MobaManager.getInstance().removeMatch(id);
                 }
-            }
-        }
 
-        MobaManager.getInstance().removeMatch(id);
+        );
+
+
     }
 
     public Team getTeam(Player player) {
@@ -193,13 +270,41 @@ public class Match {
         return null;
     }
 
+    public Team getEnemyTeam(Type type) {
+        return teams.get(type == Type.BLUE ? Type.RED : Type.BLUE);
+    }
+
+    public Building getNextBuilding(Team team, Lane lane) {
+        Team enemy = getEnemyTeam(team.getType());
+
+        // Find the next available turret in this lane.
+        for (Building building : enemy.getBuildings()) {
+            if (building.getLane() == lane
+                    && !building.isdie
+                    && canAttackBuilding(building)) {
+                return building;
+            }
+        }
+
+        // Attack the base after the turrets are destroyed.
+        for (Building building : enemy.getBuildings()) {
+            if (building.getLane() == Lane.BASE
+                    && !building.isdie
+                    && canAttackBuilding(building)) {
+                return building;
+            }
+        }
+
+        return null;
+    }
+
     public void onPlayerDie(Player player, MainObject attacker) {
         var team = getTeam(player);
         if (team != null) {
             Timer.countdown(TimeUnit.SECONDS.toMillis(15), tick -> {
                 try {
 
-                    Service.send_notice_nobox_white(player.conn, String.format("Respawn in %d second", tick));
+                    Service.send_notice_nobox_white(player.conn, String.format("Bangkit dalam %d detik", tick));
 
                 } catch (IOException ignore) {
                 }
@@ -236,33 +341,43 @@ public class Match {
 
     }
 
-    public void update() {
-        long now = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
+    public void onDisconnected(Player player) {
+        Team team = getTeam(player);
+        if (team == null || state == MobaState.ENDED) return;
 
-        if (now - startTime >= MATCH_DURATION) {
+        team.getPlayers().remove(player.objectId);
+
+        notif(String.format("%s dari tim %s telah meninggalkan pertandingan.",
+                player.name, team.getType().name()));
+
+        if (team.getPlayers().isEmpty()) {
+            Team winner = getEnemyTeam(team.getType());
+            finish(winner.getType());
+        }
+
+    }
+
+    public void update() {
+        if (state == MobaState.ENDED) return;
+
+        long now = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
+        long remaining = MATCH_DURATION - (now - startTime);
+
+        if (remaining <= 0) {
+            notif("Waktu pertandingan habis! Pertandingan berakhir seri.");
             end();
             return;
         }
 
-        for (Team team : teams.values()) {
-            for (Building building : team.getBuildings()) {
-                if (building.isdie) continue;
-
-                long lastAttack = buildingAttackTimes.getOrDefault(building.objectId, 0L);
-                if (now - lastAttack < BUILDING_ATTACK_DELAY) continue;
-
-                List<Player> enemies = getNearbyEnemies(building, 250);
-                if (enemies.isEmpty()) continue;
-
-                for (Player enemy : enemies) {
-                    try {
-                        MainObject.attack(map, building, enemy, 0, null, 2);
-                    } catch (IOException ignore) {
-                    }
-                }
-
-                buildingAttackTimes.put(building.objectId, now);
-            }
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastWave >= WAVE_INTERVAL_MS) {
+            lastWave = nowMs;
+            spawnWave();
         }
+
+        for (Team team : teams.values()) {
+            team.update();
+        }
+
     }
 }

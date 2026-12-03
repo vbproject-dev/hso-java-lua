@@ -3,8 +3,8 @@ package game.event.pvp;
 import lombok.Getter;
 
 public enum Type {
-    BLUE(964, 1896, (byte)1),
-    RED(964, 60, (byte)2);
+    BLUE(964, 1896, (byte)3),
+    RED(964, 60, (byte)1);
 
     @Getter
     private final int spawnX;

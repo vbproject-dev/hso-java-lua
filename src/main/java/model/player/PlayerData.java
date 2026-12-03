@@ -27,4 +27,12 @@ public class PlayerData {
     private long goldRampok;
     private long goldDagang;
 
+
+
+    public PlayerWear getItemIndex(int index) {
+        return itemwear.stream()
+                .filter(item -> item.getIndex() == index)
+                .findFirst()
+                .orElse(null);
+    }
 }
