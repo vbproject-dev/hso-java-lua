@@ -147,114 +147,7 @@ public class MenuManager {
                             vgo.toY = 354;
                             p.changeMap(p, vgo);
                         })
-                        .menu("Mode AFK", p -> {
-                            if (p.modeBot) {
-                                game.afk.AfkBotController bot = p.afkBot;
-                                String elapsed    = (bot != null) ? bot.getElapsedFormatted()       : "?";
-                                long   nextDeduct = (bot != null) ? bot.getMinutesUntilNextDeduct() : 0;
-                                long   expGained  = (bot != null) ? bot.getTotalExpGained()         : 0;
-
-                                Dialog stopDialog = Dialog.builder()
-                                        .id((byte) -11)
-                                        .text("● Mode AFK Sedang Aktif!\n\n" +
-                                              "Durasi AFK   : " + elapsed + "\n" +
-                                              "Exp didapat  : " + core.Util.number_format(expGained) + "\n" +
-                                              "Gems sisa    : " + p.getGem() + "\n" +
-                                              "Potong gems  : " + nextDeduct + " menit lagi\n\n" +
-                                              "Apakah kamu ingin MENGHENTIKAN mode AFK sekarang?\n" +
-                                              "(Karakter akan tetap di map, bot berhenti berburu)")
-                                        .onRespond((px, yesOrNo, args) -> {
-                                            if (yesOrNo) {
-                                                game.afk.AfkBotController activeBot = px.afkBot;
-                                                if (px.modeBot && activeBot != null) {
-                                                    activeBot.stopBotManual();
-                                                    try {
-                                                        core.Service.send_notice_box(px.conn,
-                                                                "✓ Mode AFK berhasil dihentikan.\n" +
-                                                                "Karakter kamu kembali ke mode manual.");
-                                                    } catch (java.io.IOException ioe) {
-                                                        log.warn("[AFK] Gagal kirim notice stop: {}", ioe.getMessage());
-                                                    }
-                                                } else {
-                                                    try {
-                                                        core.Service.send_notice_box(px.conn, "Mode AFK sudah tidak aktif.");
-                                                    } catch (java.io.IOException ioe) {
-                                                        log.warn("[AFK] Gagal kirim notice: {}", ioe.getMessage());
-                                                    }
-                                                }
-                                            }
-                                        })
-                                        .build();
-                                p.openDialog(stopDialog);
-                                return;
-                            }
-                            // FIX: Validasi posisi karakter sebelum aktifkan bot
-                            if (p.map == null) {
-                                Service.send_notice_box(p.conn, "Tidak bisa aktivasi AFK — karakter belum masuk map.");
-                                return;
-                            }
-                            if (p.x == 0 && p.y == 0) {
-                                Service.send_notice_box(p.conn, "Tidak bisa aktivasi AFK — posisi karakter tidak valid (0,0). Coba pindah dulu.");
-                                return;
-                            }
-                            if (p.map.ismaplang) {
-                                Service.send_notice_box(p.conn, "Tidak bisa aktivasi AFK di kota. Pergi ke map berburu terlebih dahulu.");
-                                return;
-                            }
-                            // Cek gems sebelum tampil dialog
-                            final int GEM_COST_ACTIVATE = 5000; // biaya aktivasi sekali bayar
-                            final int GEM_COST_PER_HOUR = 500;  // biaya per jam setelahnya
-                            String gemWarning = p.getGem() >= GEM_COST_ACTIVATE
-                                    ? "Gems kamu: " + p.getGem() + " ✓"
-                                    : "⚠ Gems kamu: " + p.getGem() + " (kurang! butuh " + GEM_COST_ACTIVATE + ")";
-
-                            Dialog afkDialog = Dialog.builder()
-                                    .id((byte) -10)
-                                    .text("Aktifkan Mode AFK?\n\n" +
-                                          "Biaya Aktivasi: " + GEM_COST_ACTIVATE + " Gems (langsung dipotong)\n" +
-                                          "Biaya Lanjutan: " + GEM_COST_PER_HOUR + " Gems / jam\n" +
-                                          gemWarning + "\n\n" +
-                                          "Karakter akan tetap ONLINE dan berburu otomatis:\n" +
-                                          "- Auto attack monster\n" +
-                                          "- Auto pickup Gold\n" +
-                                          "- Auto pickup Item & Material\n" +
-                                          "- Exp & Level tetap bertambah\n\n" +
-                                          "Bot akan berhenti otomatis jika gems habis.\n" +
-                                          "Koneksi kamu akan diputus, karakter tetap di dunia game.")
-                                    .onRespond((px, yesOrNo, args) -> {
-                                        if (yesOrNo) {
-                                            // Validasi posisi player sebelum aktifkan AFK
-                                            if (px.map == null || (px.x == 0 && px.y == 0)) {
-                                                try {
-                                                    core.Service.send_notice_box(px.conn, "Aktivasi AFK gagal — posisi tidak valid. Coba gerak dulu.");
-                                                } catch (java.io.IOException ioe) {
-                                                    log.warn("[AFK] Gagal kirim notice: {}", ioe.getMessage());
-                                                }
-                                                return;
-                                            }
-                                            // Cek gems cukup untuk biaya aktivasi
-                                            if (px.getGem() < GEM_COST_ACTIVATE) {
-                                                try {
-                                                    core.Service.send_notice_box(px.conn, "Gems tidak cukup! Butuh minimal " + GEM_COST_ACTIVATE + " Gems untuk aktifkan Mode AFK.");
-                                                } catch (java.io.IOException ioe) {
-                                                    log.warn("[AFK] Gagal kirim notice: {}", ioe.getMessage());
-                                                }
-                                                return;
-                                            }
-                                            px.modeBot = true;
-                                            px.afkBot = new game.afk.AfkBotController(px);
-                                            log.info("[AFK] Bot aktif untuk player={} map={} x={} y={} zone={}",
-                                                px.name, px.map.mapId, px.x, px.y, px.map.zoneId);
-                                            try {
-                                                px.conn.close();
-                                            } catch (Exception e) {
-                                                log.warn("[AFK] Gagal menutup koneksi: {}", e.getMessage());
-                                            }
-                                        }
-                                    })
-                                    .build();
-                            p.openDialog(afkDialog);
-                        })
+                        .menu("Mode AFK", MenuManager::openAfkMenu)
                         .submenu("● Pemain Online", onlinePlayersMenu())
                         .menu("Close", "Tutup", Player::closeMenuDialog)
                         .build())
@@ -295,114 +188,7 @@ public class MenuManager {
                             vgo.toY = 354;
                             p.changeMap(p, vgo);
                         })
-                        .menu("Mode AFK", p -> {
-                            if (p.modeBot) {
-                                game.afk.AfkBotController bot = p.afkBot;
-                                String elapsed    = (bot != null) ? bot.getElapsedFormatted()       : "?";
-                                long   nextDeduct = (bot != null) ? bot.getMinutesUntilNextDeduct() : 0;
-                                long   expGained  = (bot != null) ? bot.getTotalExpGained()         : 0;
-
-                                Dialog stopDialog = Dialog.builder()
-                                        .id((byte) -11)
-                                        .text("● Mode AFK Sedang Aktif!\n\n" +
-                                              "Durasi AFK   : " + elapsed + "\n" +
-                                              "Exp didapat  : " + core.Util.number_format(expGained) + "\n" +
-                                              "Gems sisa    : " + p.getGem() + "\n" +
-                                              "Potong gems  : " + nextDeduct + " menit lagi\n\n" +
-                                              "Apakah kamu ingin MENGHENTIKAN mode AFK sekarang?\n" +
-                                              "(Karakter akan tetap di map, bot berhenti berburu)")
-                                        .onRespond((px, yesOrNo, args) -> {
-                                            if (yesOrNo) {
-                                                game.afk.AfkBotController activeBot = px.afkBot;
-                                                if (px.modeBot && activeBot != null) {
-                                                    activeBot.stopBotManual();
-                                                    try {
-                                                        core.Service.send_notice_box(px.conn,
-                                                                "✓ Mode AFK berhasil dihentikan.\n" +
-                                                                "Karakter kamu kembali ke mode manual.");
-                                                    } catch (java.io.IOException ioe) {
-                                                        log.warn("[AFK] Gagal kirim notice stop: {}", ioe.getMessage());
-                                                    }
-                                                } else {
-                                                    try {
-                                                        core.Service.send_notice_box(px.conn, "Mode AFK sudah tidak aktif.");
-                                                    } catch (java.io.IOException ioe) {
-                                                        log.warn("[AFK] Gagal kirim notice: {}", ioe.getMessage());
-                                                    }
-                                                }
-                                            }
-                                        })
-                                        .build();
-                                p.openDialog(stopDialog);
-                                return;
-                            }
-                            // FIX: Validasi posisi karakter sebelum aktifkan bot
-                            if (p.map == null) {
-                                Service.send_notice_box(p.conn, "Tidak bisa aktivasi AFK — karakter belum masuk map.");
-                                return;
-                            }
-                            if (p.x == 0 && p.y == 0) {
-                                Service.send_notice_box(p.conn, "Tidak bisa aktivasi AFK — posisi karakter tidak valid (0,0). Coba pindah dulu.");
-                                return;
-                            }
-                            if (p.map.ismaplang) {
-                                Service.send_notice_box(p.conn, "Tidak bisa aktivasi AFK di kota. Pergi ke map berburu terlebih dahulu.");
-                                return;
-                            }
-                            // Cek gems sebelum tampil dialog
-                            final int GEM_COST_ACTIVATE = 5000; // biaya aktivasi sekali bayar
-                            final int GEM_COST_PER_HOUR = 500;  // biaya per jam setelahnya
-                            String gemWarning = p.getGem() >= GEM_COST_ACTIVATE
-                                    ? "Gems kamu: " + p.getGem() + " ✓"
-                                    : "⚠ Gems kamu: " + p.getGem() + " (kurang! butuh " + GEM_COST_ACTIVATE + ")";
-
-                            Dialog afkDialog = Dialog.builder()
-                                    .id((byte) -10)
-                                    .text("Aktifkan Mode AFK?\n\n" +
-                                          "Biaya Aktivasi: " + GEM_COST_ACTIVATE + " Gems (langsung dipotong)\n" +
-                                          "Biaya Lanjutan: " + GEM_COST_PER_HOUR + " Gems / jam\n" +
-                                          gemWarning + "\n\n" +
-                                          "Karakter akan tetap ONLINE dan berburu otomatis:\n" +
-                                          "- Auto attack monster\n" +
-                                          "- Auto pickup Gold\n" +
-                                          "- Auto pickup Item & Material\n" +
-                                          "- Exp & Level tetap bertambah\n\n" +
-                                          "Bot akan berhenti otomatis jika gems habis.\n" +
-                                          "Koneksi kamu akan diputus, karakter tetap di dunia game.")
-                                    .onRespond((px, yesOrNo, args) -> {
-                                        if (yesOrNo) {
-                                            // Validasi posisi player sebelum aktifkan AFK
-                                            if (px.map == null || (px.x == 0 && px.y == 0)) {
-                                                try {
-                                                    core.Service.send_notice_box(px.conn, "Aktivasi AFK gagal — posisi tidak valid. Coba gerak dulu.");
-                                                } catch (java.io.IOException ioe) {
-                                                    log.warn("[AFK] Gagal kirim notice: {}", ioe.getMessage());
-                                                }
-                                                return;
-                                            }
-                                            // Cek gems cukup untuk biaya aktivasi
-                                            if (px.getGem() < GEM_COST_ACTIVATE) {
-                                                try {
-                                                    core.Service.send_notice_box(px.conn, "Gems tidak cukup! Butuh minimal " + GEM_COST_ACTIVATE + " Gems untuk aktifkan Mode AFK.");
-                                                } catch (java.io.IOException ioe) {
-                                                    log.warn("[AFK] Gagal kirim notice: {}", ioe.getMessage());
-                                                }
-                                                return;
-                                            }
-                                            px.modeBot = true;
-                                            px.afkBot = new game.afk.AfkBotController(px);
-                                            log.info("[AFK] Bot aktif untuk player={} map={} x={} y={} zone={}",
-                                                px.name, px.map.mapId, px.x, px.y, px.map.zoneId);
-                                            try {
-                                                px.conn.close();
-                                            } catch (Exception e) {
-                                                log.warn("[AFK] Gagal menutup koneksi: {}", e.getMessage());
-                                            }
-                                        }
-                                    })
-                                    .build();
-                            p.openDialog(afkDialog);
-                        })
+                        .menu("Mode AFK", MenuManager::openAfkMenu)
                         .submenu("● Pemain Online", onlinePlayersMenu())
                         .menu("Close", "Tutup", Player::closeMenuDialog)
                         .build())
@@ -410,6 +196,124 @@ public class MenuManager {
                 .build();
 
         openMenu(player, root);
+    }
+
+    /**
+     * Menu "Mode AFK": tampilkan status + tombol stop kalau bot aktif,
+     * atau dialog aktivasi kalau belum. Dipakai oleh semua menu (sebelumnya blok ini ditulis dua kali).
+     */
+    private static void openAfkMenu(Player p) throws java.io.IOException {
+                if (p.modeBot) {
+                    game.afk.AfkBotController bot = p.afkBot;
+                    String elapsed    = (bot != null) ? bot.getElapsedFormatted()       : "?";
+                    long   nextDeduct = (bot != null) ? bot.getMinutesUntilNextDeduct() : 0;
+                    long   expGained  = (bot != null) ? bot.getTotalExpGained()         : 0;
+
+                    Dialog stopDialog = Dialog.builder()
+                            .id((byte) -11)
+                            .text("● Mode AFK Sedang Aktif!\n\n" +
+                                  "Durasi AFK   : " + elapsed + "\n" +
+                                  "Exp didapat  : " + core.Util.number_format(expGained) + "\n" +
+                                  "Gems sisa    : " + p.getGem() + "\n" +
+                                  "Potong gems  : " + nextDeduct + " menit lagi\n\n" +
+                                  "Apakah kamu ingin MENGHENTIKAN mode AFK sekarang?\n" +
+                                  "(Karakter akan tetap di map, bot berhenti berburu)")
+                            .onRespond((px, yesOrNo, args) -> {
+                                if (yesOrNo) {
+                                    game.afk.AfkBotController activeBot = px.afkBot;
+                                    if (px.modeBot && activeBot != null) {
+                                        activeBot.stopBotManual();
+                                        try {
+                                            core.Service.send_notice_box(px.conn,
+                                                    "✓ Mode AFK berhasil dihentikan.\n" +
+                                                    "Karakter kamu kembali ke mode manual.");
+                                        } catch (java.io.IOException ioe) {
+                                            log.warn("[AFK] Gagal kirim notice stop: {}", ioe.getMessage());
+                                        }
+                                    } else {
+                                        try {
+                                            core.Service.send_notice_box(px.conn, "Mode AFK sudah tidak aktif.");
+                                        } catch (java.io.IOException ioe) {
+                                            log.warn("[AFK] Gagal kirim notice: {}", ioe.getMessage());
+                                        }
+                                    }
+                                }
+                            })
+                            .build();
+                    p.openDialog(stopDialog);
+                    return;
+                }
+                // FIX: Validasi posisi karakter sebelum aktifkan bot
+                if (p.map == null) {
+                    Service.send_notice_box(p.conn, "Tidak bisa aktivasi AFK — karakter belum masuk map.");
+                    return;
+                }
+                if (p.x == 0 && p.y == 0) {
+                    Service.send_notice_box(p.conn, "Tidak bisa aktivasi AFK — posisi karakter tidak valid (0,0). Coba pindah dulu.");
+                    return;
+                }
+                if (p.map.ismaplang) {
+                    Service.send_notice_box(p.conn, "Tidak bisa aktivasi AFK di kota. Pergi ke map berburu terlebih dahulu.");
+                    return;
+                }
+                // Cek gems sebelum tampil dialog
+                final int GEM_COST_ACTIVATE = game.afk.AfkBotController.GEM_COST_ACTIVATE;
+                final int GEM_COST_PER_HOUR = game.afk.AfkBotController.GEM_COST_PER_HOUR;
+                final int MIN_GEMS_TO_START = game.afk.AfkBotController.MIN_GEMS_TO_START;
+                final String activateText = GEM_COST_ACTIVATE > 0
+                        ? GEM_COST_ACTIVATE + " Gems (langsung dipotong)" : "GRATIS";
+                String gemWarning = p.getGem() >= MIN_GEMS_TO_START
+                        ? "Gems kamu: " + p.getGem() + " ✓"
+                        : "⚠ Gems kamu: " + p.getGem() + " (kurang! butuh minimal " + MIN_GEMS_TO_START + ")";
+
+                Dialog afkDialog = Dialog.builder()
+                        .id((byte) -10)
+                        .text("Aktifkan Mode AFK?\n\n" +
+                              "Biaya Aktivasi: " + activateText + "\n" +
+                              "Biaya Lanjutan: " + GEM_COST_PER_HOUR + " Gems / jam (dihitung proporsional saat berhenti)\n" +
+                              gemWarning + "\n\n" +
+                              "Karakter akan tetap ONLINE dan berburu otomatis:\n" +
+                              "- Auto attack monster\n" +
+                              "- Auto pickup Gold\n" +
+                              "- Auto pickup Item & Material\n" +
+                              "- Exp & Level tetap bertambah\n\n" +
+                              "Bot akan berhenti otomatis jika gems habis.\n" +
+                              "Koneksi kamu akan diputus, karakter tetap di dunia game.")
+                        .onRespond((px, yesOrNo, args) -> {
+                            if (yesOrNo) {
+                                // Validasi posisi player sebelum aktifkan AFK
+                                if (px.map == null || (px.x == 0 && px.y == 0)) {
+                                    try {
+                                        core.Service.send_notice_box(px.conn, "Aktivasi AFK gagal — posisi tidak valid. Coba gerak dulu.");
+                                    } catch (java.io.IOException ioe) {
+                                        log.warn("[AFK] Gagal kirim notice: {}", ioe.getMessage());
+                                    }
+                                    return;
+                                }
+                                // Cek saldo gems minimal (cukup untuk 1 jam pertama)
+                                if (px.getGem() < MIN_GEMS_TO_START) {
+                                    try {
+                                        core.Service.send_notice_box(px.conn, "Gems tidak cukup! Butuh minimal " + MIN_GEMS_TO_START + " Gems untuk aktifkan Mode AFK.");
+                                    } catch (java.io.IOException ioe) {
+                                        log.warn("[AFK] Gagal kirim notice: {}", ioe.getMessage());
+                                    }
+                                    return;
+                                }
+                                // Urutan penting: isi afkBot dulu, baru modeBot. Thread map membaca modeBot;
+                                // kalau modeBot true duluan, bot sempat dianggap "putus" dan dibuang dari map.
+                                px.afkBot = new game.afk.AfkBotController(px);
+                                px.modeBot = true;
+                                log.info("[AFK] Bot aktif untuk player={} map={} x={} y={} zone={}",
+                                    px.name, px.map.mapId, px.x, px.y, px.map.zoneId);
+                                try {
+                                    px.conn.close();
+                                } catch (Exception e) {
+                                    log.warn("[AFK] Gagal menutup koneksi: {}", e.getMessage());
+                                }
+                            }
+                        })
+                        .build();
+                p.openDialog(afkDialog);
     }
 
     /**

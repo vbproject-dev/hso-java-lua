@@ -30,8 +30,13 @@ public class AfkLogger {
 
     // ── Start AFK ────────────────────────────────────────────────────────────
     public static void start(client.Player p) {
+        start(p, System.currentTimeMillis());
+    }
+
+    /** startTime dipakai sebagai `start_time` di DB — sama persis dengan afkStartTime milik controller. */
+    public static void start(client.Player p, long startTime) {
         if (p == null) return;
-        long now = System.currentTimeMillis();
+        long now = startTime;
 
         // Hapus riwayat lama (is_active=0) jika melebihi MAX_HISTORY_ROWS
         pruneOldHistory(p.name);

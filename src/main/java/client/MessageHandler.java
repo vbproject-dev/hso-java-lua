@@ -808,6 +808,7 @@ public class MessageHandler {
                             if (!panelAlreadyStopped && old.afkBot != null) {
                                 old.afkBot.stopBotManual();
                             } else {
+                                if (old.afkBot != null) old.afkBot.settleBilling();
                                 old.modeBot = false;
                                 old.afkBot  = null;
                             }

@@ -11,7 +11,6 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import template.LvSkill;
 import template.MainObject;
-import game.afk.AfkLogger;
 
 import java.io.IOException;
 
@@ -39,9 +38,12 @@ public class AfkBotController {
 
     // ─── Konstanta ──────────────────────────────────────────────────────────
     private static final long IDLE_SCAN_DELAY     = 1500L;
-    private static final int  GEM_COST_ACTIVATE   = 500;       // biaya aktivasi awal mode AFK
-    private static final int  GEM_COST_PER_HOUR   = 500;        // gems dipotong tiap 1 jam
+    // Biaya dibuat public supaya menu (MenuManager) memakai angka yang SAMA — satu sumber kebenaran.
+    public static final int  GEM_COST_ACTIVATE   = 0;    // biaya aktivasi (gratis)
+    public static final int  GEM_COST_PER_HOUR   = 500;  // gems dipotong tiap 1 jam
+    public static final int  MIN_GEMS_TO_START   = GEM_COST_PER_HOUR; // saldo minimal agar bisa mulai
     private static final long GEM_DEDUCT_INTERVAL = 3_600_000L; // 1 jam dalam ms
+    private static final long REVIVE_DELAY        = 5000L;      // bot hidup lagi 5 detik setelah mati
     private static final long PATROL_DELAY      = 8000L;  // tunggu 8 detik idle sebelum patrol
     private static final long WANDER_DELAY_MIN  = 2000L;  // jeda minimum wander (sama seperti PlayerClone)
     private static final long WANDER_DELAY_MAX  = 5000L;  // jeda maksimum wander
@@ -75,6 +77,8 @@ public class AfkBotController {
     private long        reviveTime;       // timestamp kapan bot harus di-revive (0 = belum dijadwal)
     private long        lastPickupTime;   // throttle pickup agar tidak loop setiap tick
     private long        nextGemDeductTime; // waktu berikutnya gems dipotong (0 = belum dijadwal)
+    private long        lastBillTime;      // waktu terakhir pemakaian sudah ditagih (untuk tagihan proporsional)
+    private boolean     billingSettled;    // true jika sisa pemakaian sudah ditagih saat berhenti
     private long        nextAdminCheckTime; // waktu berikutnya cek is_active dari DB (panel stop)
     private final long  afkStartTime;     // waktu bot pertama kali diaktifkan
     private long totalExpGained = 0L;   // akumulasi exp selama AFK
@@ -90,15 +94,18 @@ public class AfkBotController {
         this.nextGemDeductTime = System.currentTimeMillis() + GEM_DEDUCT_INTERVAL; // potong pertama setelah 1 jam
         this.nextAdminCheckTime = System.currentTimeMillis() + ADMIN_CHECK_INTERVAL;
         this.afkStartTime      = System.currentTimeMillis();
+        this.lastBillTime      = this.afkStartTime;
         this.expSnapshot   = player.exp;
         this.levelSnapshot = player.level;
 
-        // ── Potong biaya aktivasi 5000 gems di awal ──────────────────────
-        player.deductGemSilent(GEM_COST_ACTIVATE);
-        log.info("[AfkBot] Aktivasi AFK: player={} potong {} gems, sisa={}",
-                player.name, GEM_COST_ACTIVATE, player.getGem());
+        // ── Biaya aktivasi (saat ini 0 = gratis; dipotong hanya jika > 0) ──
+        if (GEM_COST_ACTIVATE > 0) {
+            player.deductGemSilent(GEM_COST_ACTIVATE);
+            log.info("[AfkBot] Aktivasi AFK: player={} potong {} gems, sisa={}",
+                    player.name, GEM_COST_ACTIVATE, player.getGem());
+        }
 
-        AfkLogger.start(player);
+        AfkLogger.start(player, afkStartTime);
 
         int r = PATROL_RADIUS;
         this.patrolWaypoints = new short[][]{
@@ -112,15 +119,20 @@ public class AfkBotController {
     // ─── Main tick (dipanggil dari GameMap.update()) ─────────────────────
     public void update() {
         try {
-            if (player.isdie) return;
-
             // ── Cek tagihan gems setiap 1 jam ──────────────────────────────
+            // (dijalankan SEBELUM cek mati, supaya tagihan tetap jalan walau bot sedang mati)
             checkGemDeduction();
             // Jika checkGemDeduction() menghentikan bot (gems habis), hentikan tick
             if (!player.modeBot) return;
 
             // ── Cek apakah di-stop dari panel admin (setiap 10 detik) ──────
             if (checkAdminStop()) return;
+
+            // ── Bot mati → tunggu REVIVE_DELAY lalu hidup lagi ─────────────
+            if (player.isdie) {
+                handleDeath();
+                return;
+            }
 
             snapshotExp();
 
@@ -507,7 +519,7 @@ public class AfkBotController {
 
     // ─── Gem deduction ──────────────────────────────────────────────────────
     /**
-     * Potong 3000 gems setiap 1 jam selama bot aktif.
+     * Potong GEM_COST_PER_HOUR gems setiap 1 jam selama bot aktif.
      * Jika gems tidak cukup → matikan bot (kembalikan ke state offline normal).
      */
     private void checkGemDeduction() {
@@ -519,22 +531,42 @@ public class AfkBotController {
         if (player.getGem() < GEM_COST_PER_HOUR) {
             // Gems habis → matikan bot
             log.info("[AfkBot] Gems habis untuk player={}, bot dimatikan.", player.name);
-            stopBot("Gems tidak cukup! Mode AFK dimatikan. Isi ulang gems dan aktifkan kembali.");
+            stopBot("Gems tidak cukup! Mode AFK dimatikan. Isi ulang gems dan aktifkan kembali.", false);
             return;
         }
 
         // Potong gems langsung ke field (bypass conn karena bot offline)
         snapshotExp();   // update akumulasi exp sebelum deduct — satu-satunya snapshot di tick ini
         player.deductGemSilent(GEM_COST_PER_HOUR);
+        lastBillTime = now;
         AfkLogger.updateDeduct(player, GEM_COST_PER_HOUR, totalExpGained);
+    }
+
+    /**
+     * Tagih sisa pemakaian sejak pemotongan terakhir secara PROPORSIONAL (dibulatkan ke atas).
+     * Menutup celah: sebelumnya pemain bisa berhenti di menit ke-59 dan tidak bayar sama sekali.
+     * Aman dipanggil berkali-kali — hanya menagih sekali.
+     */
+    public void settleBilling() {
+        if (billingSettled) return;
+        billingSettled = true;
+        long elapsed = Math.min(Math.max(0L, System.currentTimeMillis() - lastBillTime), GEM_DEDUCT_INTERVAL);
+        int due = (int) Math.ceil(GEM_COST_PER_HOUR * (elapsed / (double) GEM_DEDUCT_INTERVAL));
+        if (due <= 0) return;
+        int pay = Math.min(due, player.getGem());
+        if (pay <= 0) return;
+        player.deductGemSilent(pay);
+        AfkLogger.updateDeduct(player, pay, totalExpGained);
+        log.info("[AfkBot] Tagihan proporsional: player={} bayar {} gems", player.name, pay);
     }
 
     /**
      * Hentikan bot: matikan modeBot, lepas AfkBotController, restore posisi.
      * Player akan tetap di map tapi tidak lagi auto-hunt.
      */
-    private void stopBot(String reason) {
+    private void stopBot(String reason, boolean settle) {
         snapshotExp();
+        if (settle) settleBilling();   // harus sebelum AfkLogger.stop (yang menutup baris log)
         AfkLogger.stop(player, reason, totalExpGained);
         player.modeBot = false;
         player.afkBot  = null;
@@ -553,7 +585,7 @@ public class AfkBotController {
      * menggunakan reason "manual" agar tercatat di DB.
      */
     public void stopBotManual() {
-        stopBot("manual");
+        stopBot("manual", true);
     }
 
     /**
@@ -570,15 +602,25 @@ public class AfkBotController {
 
         try (java.sql.Connection c = core.SQL.gI().getConnection();
              java.sql.PreparedStatement ps = c.prepareStatement(
-                 "SELECT `is_active` FROM `afk_log` WHERE `player_name` = ? AND `id` = " +
+                 "SELECT `is_active`, `start_time` FROM `afk_log` WHERE `player_name` = ? AND `id` = " +
                  "(SELECT MAX(`id`) FROM `afk_log` WHERE `player_name` = ?)");
              ) {
             ps.setString(1, player.name);
             ps.setString(2, player.name);
             try (java.sql.ResultSet rs = ps.executeQuery()) {
-                if (rs.next() && rs.getInt("is_active") == 0) {
+                boolean hasRow      = rs.next();
+                int     activeFlag  = hasRow ? rs.getInt("is_active")    : 1;
+                long    rowStart    = hasRow ? rs.getLong("start_time")  : afkStartTime;
+                if (hasRow && activeFlag == 0 && rowStart != afkStartTime) {
+                    // Baris log ini BUKAN milik sesi AFK yang sedang berjalan (sisa sesi lama / insert awal gagal).
+                    // Dulu ini salah dianggap "dihentikan panel admin" sehingga bot mati sendiri dalam 10 detik.
+                    log.warn("[AfkBot] Baris afk_log basi untuk player={} (start_time {} != {}), dibuat ulang — bot TIDAK dihentikan",
+                            player.name, rowStart, afkStartTime);
+                    AfkLogger.start(player, afkStartTime);
+                } else if (hasRow && activeFlag == 0) {
                     log.info("[AfkBot] Dihentikan via panel admin: player={}", player.name);
                     snapshotExp();
+                    settleBilling();
                     player.modeBot = false;
                     player.afkBot  = null;
                     // Keluarkan karakter dari map agar tidak ghost di game
@@ -642,6 +684,34 @@ public class AfkBotController {
     private void transitionTo(AfkBotState next) {
         log.debug("[AfkBot] {} → {}", state, next);
         this.state = next;
+    }
+
+    /**
+     * Auto-revive: dipanggil tiap tick selama bot mati.
+     * Tick pertama menjadwalkan revive; setelah REVIVE_DELAY bot hidup di titik awal
+     * dengan HP/MP penuh, lalu kembali ke IDLE.
+     */
+    private void handleDeath() throws IOException {
+        long now = System.currentTimeMillis();
+        if (reviveTime == 0) {
+            target = null;
+            scheduleRevive(now + REVIVE_DELAY);
+            log.debug("[AfkBot] {} mati, revive dijadwalkan", player.name);
+            return;
+        }
+        if (now < reviveTime) return;
+
+        player.isdie = false;
+        player.hp = player.body.getMaxHP();
+        player.mp = player.body.getMaxMP();
+        player.x  = spawnX;
+        player.y  = spawnY;
+        broadcastMove();
+        if (player.map != null) {
+            MapService.broadcastMainCharInfo(player.map, player);
+        }
+        resetToIdle();   // juga mengosongkan reviveTime
+        log.info("[AfkBot] Auto-revive: player={}", player.name);
     }
 
     /**

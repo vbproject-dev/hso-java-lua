@@ -462,6 +462,10 @@ public class GameMap {
                         continue;
                     }
                     // ───────────────────────────────────────────────────────
+                    if (p.modeBot) {
+                        // Keadaan tidak wajar: modeBot aktif tapi controller null → akan dibuang dari map.
+                        log.warn("[AFK] {} modeBot=true tapi afkBot=null — dikeluarkan dari map {}", p.name, mapId);
+                    }
 
                     if (p.conn == null || p.conn.socket == null || p.conn.socket.isClosed()
                             || !p.conn.connected) {

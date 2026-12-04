@@ -246,9 +246,9 @@ public class Player extends Body  {
     public String taixiu = "Anda belum memasang taruhan.";
     public boolean isOnline;
     public int sessionLogId = -1;
-    public boolean modeBot;
+    public volatile boolean modeBot;
 
-    public game.afk.AfkBotController afkBot;
+    public volatile game.afk.AfkBotController afkBot;
     public Mount mount;
     public PlayerQuest quest;
     public FashionSetting fashionSetting;

@@ -400,7 +400,16 @@ public class PremiumTeleportManager {
                     }
                 }
 
-                if (onlinePlayer != null && tryAutoExtendWithTicket(onlinePlayer)) {
+                // Bot AFK tidak punya Session lagi (sudah ditutup) → cari langsung di map premium
+                if (onlinePlayer == null) onlinePlayer = findAfkBot(playerId);
+
+                boolean extended = false;
+                try {
+                    extended = onlinePlayer != null && tryAutoExtendWithTicket(onlinePlayer);
+                } catch (Exception e) {
+                    log.error("[PremiumTeleport] Auto-extend gagal untuk player {}: {}", playerId, e.getMessage());
+                }
+                if (extended) {
                     // Berhasil diperpanjang otomatis pakai tiket — skip, sesi
                     // ini sudah aman sampai next check, tidak pernah sampai 0
                     continue;
@@ -431,6 +440,10 @@ public class PremiumTeleportManager {
                         log.error("[PremiumTeleport] Error kicking player {}: {}", playerId, e.getMessage());
                     }
                 }
+
+                // Bot AFK tidak ada di SESSION_LIST, jadi harus dicari & dikeluarkan terpisah.
+                Player afkBot = findAfkBot(playerId);
+                if (afkBot != null) evictAfkBot(afkBot);
                 continue;
             }
 
@@ -456,6 +469,55 @@ public class PremiumTeleportManager {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Cari bot AFK milik playerId di map premium. Bot AFK tidak punya Session
+     * (koneksinya ditutup saat aktivasi), jadi tidak bisa ditemukan lewat SESSION_LIST.
+     */
+    private Player findAfkBot(int playerId) {
+        for (int mapId : PREMIUM_MAP_IDS) {
+            if (isGatewayMap(mapId)) continue;   // gateway bebas sesi — jangan habiskan tiket / tendang di sana
+            GameMap[] zones = GameMap.getMapById(mapId);
+            if (zones == null) continue;
+            for (GameMap gm : zones) {
+                if (gm == null || gm.players == null) continue;
+                for (int i = gm.players.size() - 1; i >= 0; i--) {
+                    try {
+                        Player b = gm.players.get(i);
+                        if (b != null && b.modeBot && b.objectId == playerId) return b;
+                    } catch (IndexOutOfBoundsException ignore) {
+                        // list berubah saat diiterasi — lanjut saja
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Sesi premium habis & tidak ada tiket: hentikan bot AFK dan pindahkan posisi tersimpannya
+     * ke gateway (map 115), sama seperti pemain biasa yang ditendang keluar.
+     */
+    private void evictAfkBot(Player bot) {
+        try {
+            if (bot.map == null || !isPremiumMap(bot.map.mapId) || isGatewayMap(bot.map.mapId)) return;
+            int fromMap = bot.map.mapId;
+            game.afk.AfkBotController ctrl = bot.afkBot;
+            if (ctrl == null) return;
+            ctrl.stopBotManual();   // tagih sisa, tutup log, keluarkan dari map, simpan
+            GameMap[] gateway = GameMap.getMapById(RETURN_MAP_ID);
+            if (gateway != null && gateway[0] != null) {
+                bot.map = gateway[0];
+                bot.x = (short) RETURN_X;
+                bot.y = (short) RETURN_Y;
+                bot.flush();        // simpan posisi baru (site) supaya login berikutnya tidak balik ke map premium
+            }
+            notified15Min.remove(bot.objectId);
+            log.info("[PremiumTeleport] AFK bot {} dihentikan dari map {} (sesi premium habis)", bot.name, fromMap);
+        } catch (Exception e) {
+            log.error("[PremiumTeleport] Gagal mengeluarkan AFK bot {}: {}", bot.name, e.getMessage());
         }
     }
 
