@@ -9,8 +9,9 @@ import utils.SQLHelper;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 
@@ -18,6 +19,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class TopupController {
 
     private volatile List<Topup> topups = new CopyOnWriteArrayList<>();
+
+    /** id topup yang sudah pernah di-warn (tipe tidak valid / jumlah 0) supaya log tidak spam tiap menit. */
+    private final Set<Integer> warned = ConcurrentHashMap.newKeySet();
 
     private TopupController() {
     }
@@ -35,48 +39,82 @@ public class TopupController {
         List<Integer> quantities = new ArrayList<>();
         List<Short> categories = new ArrayList<>();
 
-        Iterator<Topup> it = topups.iterator();
-        while (it.hasNext()) {
-            Topup t = it.next();
-
+        for (Topup t : topups) {
             try {
-                if (!t.getName().equalsIgnoreCase(player.name)) continue;
+                if (t.getName() == null || !t.getName().equalsIgnoreCase(player.name)) continue;
 
                 if (t.getStatus() != Status.PENDING) {
                     topups.remove(t);
                     continue;
                 }
 
-                boolean updated = SQLHelper
+                // FIX 1: validasi SEBELUM status diubah ke SUCCESS.
+                // Dulu status langsung di-set SUCCESS walau type tidak dikenal (ITEM / null)
+                // atau jumlah <= 0 -> di DB "success" tapi player tidak menerima apa-apa.
+                if ((t.getType() != TopupType.GOLD && t.getType() != TopupType.GEM) || t.getAmount() <= 0) {
+                    if (warned.add(t.getId())) {
+                        log.warn("Topup id={} player={} dilewati: type={} jumlah={} (hanya GOLD/GEM dengan jumlah > 0 yang didukung). Status dibiarkan PENDING.",
+                                t.getId(), player.name, t.getType(), t.getAmount());
+                    }
+                    topups.remove(t);
+                    continue;
+                }
+
+                // Klaim baris (anti double-credit antar-tick / antar-proses)
+                boolean claimed = SQLHelper
                         .update("user_topup")
                         .where("id", t.getId())
                         .where("status", Status.PENDING.name())
                         .set("status", Status.SUCCESS.name())
                         .execute();
 
-                if (!updated) {
+                if (!claimed) {
                     log.warn("Topup id={} sudah diproses sebelumnya, skip grant (anti double).", t.getId());
                     topups.remove(t);
                     continue;
                 }
 
-                t.setStatus(Status.SUCCESS);
-
-                if (t.getType() == TopupType.GOLD) {
-                    items.add((short) -1);
+                // FIX 2: kalau pemberian gagal setelah status jadi SUCCESS, kembalikan ke PENDING
+                // supaya dicoba lagi di tick berikutnya (bukan hilang diam-diam).
+                try {
+                    long before;
+                    long after;
+                    if (t.getType() == TopupType.GOLD) {
+                        before = player.getGold();
+                        player.updateGold(t.getAmount());
+                        after = player.getGold();
+                        items.add((short) -1);
+                    } else {
+                        before = player.getGem();
+                        player.updateGem(t.getAmount());
+                        after = player.getGem();
+                        items.add((short) -2);
+                    }
                     categories.add((short) 4);
-                    quantities.add((int) t.getAmount());
-                    player.updateGold(t.getAmount());
-                    addTopupPoint(player, TopupType.GOLD, t.getAmount());
+                    quantities.add((int) Math.min(t.getAmount(), Integer.MAX_VALUE));
 
-                } else if (t.getType() == TopupType.GEM) {
-                    items.add((short) -2);
-                    categories.add((short) 4);
-                    quantities.add((int) t.getAmount());
-                    player.updateGem(t.getAmount());
-                    addTopupPoint(player, TopupType.GEM, t.getAmount());
+                    // FIX 3: log jelas buat audit, sekaligus ketahuan kalau saldo kena cap
+                    log.info("Topup id={} {} +{} untuk {} (saldo {} -> {})",
+                            t.getId(), t.getType(), t.getAmount(), player.name, before, after);
+
+                    addTopupPoint(player, t.getType(), t.getAmount());
+
+                    // FIX 5: simpan saldo ke DB sekarang juga. Sebelumnya gold/gem hanya berubah
+                    // di memori dan baru tertulis saat save berkala / logout, jadi kalau player
+                    // ter-disconnect, server restart, atau data ter-overwrite, topup "hilang"
+                    // padahal status di user_topup sudah SUCCESS.
+                    player.flush();
+                } catch (Exception grantEx) {
+                    log.error("Gagal memberi topup id={} ke {}, status dikembalikan ke PENDING", t.getId(), player.name, grantEx);
+                    SQLHelper.update("user_topup")
+                            .where("id", t.getId())
+                            .where("status", Status.SUCCESS.name())
+                            .set("status", Status.PENDING.name())
+                            .execute();
+                    continue; // jangan remove dari list, biar dicoba lagi
                 }
 
+                t.setStatus(Status.SUCCESS);
                 topups.remove(t);
 
             } catch (Exception e) {
@@ -105,8 +143,8 @@ public class TopupController {
     /**
      * Akumulasi poin top up player, dipisah antara emas dan permata.
      * - GOLD -> kolom `poin_isi_ulang_emas`
-     * - GEM  -> kolom `poin_isi_ulang_permata` (dipakai untuk stat StatType.GEM_RECHARGE_POINTS / "Poin isi ulang permata")
-     * Ditulis langsung ke DB (bukan menunggu save berkala) supaya poin tidak hilang jika server crash.
+     * - GEM  -> kolom `poin_isi_ulang_permata`
+     * Kegagalan di sini TIDAK boleh membatalkan topup (hanya poin bonus), jadi exception ditelan + dilog.
      */
     private void addTopupPoint(Player player, TopupType type, long amount) {
         if (amount <= 0) return;
@@ -160,11 +198,16 @@ public class TopupController {
                         t.setName(rs.getString("name"));
                         t.setAmount(rs.getLong("jumlah"));
 
-                        // safer enum mapping
-                        t.setType(TopupType.valueOf(rs.getString("type").toUpperCase()));
-                        t.setStatus(Status.valueOf(rs.getString("status").toUpperCase()));
+                        // FIX 4: satu baris dengan type aneh (mis. 'gems', 'permata', kosong) dulu
+                        // melempar exception dan menggagalkan load SEMUA topup. Sekarang type = null
+                        // untuk baris itu saja; find() yang melaporkannya.
+                        try {
+                            t.setType(TopupType.valueOf(rs.getString("type").trim().toUpperCase()));
+                        } catch (Exception badType) {
+                            t.setType(null);
+                        }
+                        t.setStatus(Status.PENDING);
 
-                        // DATETIME -> LocalDate
                         LocalDateTime ldt = rs.getObject("created_at", LocalDateTime.class);
                         t.setDate(ldt != null ? ldt.toLocalDate() : null);
 

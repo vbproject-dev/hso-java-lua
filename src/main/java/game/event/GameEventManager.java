@@ -9,8 +9,6 @@ import game.event.halloween.MalamSuroAmbush;
 import game.event.halloween.GerbangArwah;
 import game.event.natal.ChristmasEvent;
 
-import game.event.natal.NatalMonster;
-
 import game.event.natal.GerbangNatal;
 import game.event.natal.GrinchAmbush;
 
