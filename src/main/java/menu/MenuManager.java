@@ -37,7 +37,7 @@ import model.event.GlobalEvent;
 import model.map.Vgo;
 import template.Item3;
 import template.Item47;
-import template.ItemTemplate4;
+// import template.ItemTemplate4;
 import topup.Status;
 import topup.TopupType;
 import utils.SQLHelper;
@@ -260,7 +260,7 @@ public class MenuManager {
                 final int GEM_COST_ACTIVATE = game.afk.AfkBotController.GEM_COST_ACTIVATE;
                 final int GEM_COST_PER_HOUR = game.afk.AfkBotController.GEM_COST_PER_HOUR;
                 final int MIN_GEMS_TO_START = game.afk.AfkBotController.MIN_GEMS_TO_START;
-                final String activateText = GEM_COST_ACTIVATE > 0
+                final String activateText = Integer.compare(GEM_COST_ACTIVATE, 0) > 0
                         ? GEM_COST_ACTIVATE + " Gems (langsung dipotong)" : "GRATIS";
                 String gemWarning = p.getGem() >= MIN_GEMS_TO_START
                         ? "Gems kamu: " + p.getGem() + " ✓"
