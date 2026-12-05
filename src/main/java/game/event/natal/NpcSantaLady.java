@@ -56,7 +56,7 @@ public class NpcSantaLady {
 
                 ExchangeItem hadiah = ExchangeService.gI().getItem(-136, KEY_BOX1);
                 if (hadiah != null && hadiah.getRequirements() != null) {
-                    info.append("BAHAN BOX KECIL:\n");
+                    info.append("=== BAHAN BOX KECIL: ===\n");
                     for (RequiredItem it : hadiah.getRequirements()) {
                         info.append(" - ")
                             .append(ExchangeService.resolveItemName(it))
@@ -67,7 +67,7 @@ public class NpcSantaLady {
 
                 ExchangeItem hadiah1 = ExchangeService.gI().getItem(-136, KEY_BOX2);
                 if (hadiah1 != null && hadiah1.getRequirements() != null) {
-                    info.append("Bahan Box Sedang:\n");
+                    info.append("=== BAHAN BOX SEDANG: ===\n");
                     for (RequiredItem it : hadiah1.getRequirements()) {
                         info.append(" - ")
                             .append(ExchangeService.resolveItemName(it))
@@ -77,7 +77,7 @@ public class NpcSantaLady {
 
                 ExchangeItem hadiah2 = ExchangeService.gI().getItem(-136, KEY_BOX3);
                 if (hadiah2 != null && hadiah2.getRequirements() != null) {
-                    info.append("Bahan Box Besar:\n");
+                    info.append("=== BAHAN BOX BESAR: ===\n");
                     for (RequiredItem it : hadiah2.getRequirements()) {
                         info.append(" - ")
                             .append(ExchangeService.resolveItemName(it))

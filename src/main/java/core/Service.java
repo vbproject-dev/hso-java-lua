@@ -2008,6 +2008,12 @@ public class Service {
             return;
         }
 
+        // Toko Mata memakai tipe shop 2 (sama dengan Toko Rambut), dibedakan lewat penanda server
+        if (type == EyeShop.TYPE && EyeShop.isOpen(p)) {
+            EyeShop.buy(p, idbuy);
+            return;
+        }
+
         switch (type) {
             case 0: { // cua hang potion
                 if (idbuy > (ItemTemplate4.item.size() - 1)) {

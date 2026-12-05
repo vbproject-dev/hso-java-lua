@@ -155,23 +155,24 @@ public class MenuController {
                 menu = new String[]{"Tukar Box Kecil","Tukar Box Sedang","Tukar Box Besar", "Informasi"};
                 break;
             }
-            case -142: { // Rusa
-                menu = new String[]{"Cium Aroma Grinch", "Informasi"};
-                break;
-            }
-            case -137: { // Elf
-                menu = new String[]{"Bungkus Hadiah", "Informasi Bahan", "Top Pembuat Hadiah"};
-                break;
-            }
-            case -138: { // Manusia Salju
+            case -137: { // Manusia Salju
                 menu = new String[]{"Tebak Hadiah!", "Informasi"};
                 break;
             }
-            case -139: { // Gerbang Natal
+            case -138: { // Rusa
+                menu = new String[]{"Cium Aroma Grinch", "Informasi"};
+                break;
+            }
+            case -139: { // Elf
+                menu = new String[]{"Bungkus Hadiah", "Informasi Bahan", "Top Pembuat Hadiah"};
+                break;
+            }
+            
+            case -140: { // Gerbang Natal
                 menu = new String[]{"Masuk ke Arena", "Informasi Event"};
                 break;
             }
-            case -140: { // Nenek Santa
+            case -141: { // Nenek Santa
                 menu = new String[]{"Informasi"};
                 break;
             }
@@ -343,7 +344,7 @@ public class MenuController {
                 break;
             }
             case -8: {
-                menu = new String[]{"Toko Rambut", "Absen harian", "Tukar coin ke permata", "Tukar coin ke emas",
+                menu = new String[]{"Toko Rambut", "Toko Mata", "Absen harian", "Tukar coin ke permata", "Tukar coin ke emas",
                         (conn.p.type_exp == 0 ? "Aktifkan" : "Matikan") + " terima exp", "Ganti Password"};
                 // if (conn.p.type_exp == 1) {
                 // menu = new String[]{"Toko Rambut", "Absen harian", "Tukar coin ke
@@ -641,19 +642,19 @@ public class MenuController {
             case -136:
                 NpcSantaLady.onReceivedMenu(conn, index);
                 break;
-            case -142:
-                NpcRusa.onReceivedMenu(conn, index);
-                break;
             case -137:
-                NpcElf.onReceivedMenu(conn, index);
-                break;
-            case -138:
                 NpcManusiaSalju.onReceivedMenu(conn, index);
                 break;
+            case -138:
+                NpcRusa.onReceivedMenu(conn, index);
+                break;
             case -139:
-                NpcGerbangNatal.onReceivedMenu(conn, index);
+                NpcElf.onReceivedMenu(conn, index);
                 break;
             case -140:
+                NpcGerbangNatal.onReceivedMenu(conn, index);
+                break;
+            case -141:
                 NpcNenekSanta.onReceivedMenu(conn, index);
                 break;
             
@@ -5366,6 +5367,7 @@ public class MenuController {
 
         switch (index) {
             case 0:
+                EyeShop.close(conn.p);
                 List<Integer> female = List.of(6, 7, 10, 11, 14, 15, 21, 22, 23, 26, 27, 30, 31, 36, 37, 40, 41, 43, 45, 47, 50, 51, 53, 54);
                 List<Integer> exclude = List.of(0, 1, 2, 3, 32, 33, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65);
                 List<Integer> items =
@@ -5394,6 +5396,10 @@ public class MenuController {
                 conn.addmsg(m);
                 break;
             case 1: {
+                EyeShop.open(conn);
+                break;
+            }
+            case 2: {
                 if (conn.p.diemdanh == 1) {
                     conn.p.diemdanh = 0;
                     int ngoc_ = Util.random(100, 1000);
@@ -5407,12 +5413,12 @@ public class MenuController {
                 }
                 break;
             }
-            case 2: {
+            case 3: {
                 Service.sendBoxInputText(conn, 5, "Tukar koin ke permata",
                         new String[]{"Kurs 1000 koin = 500 permata"});
                 break;
             }
-            case 3: {
+            case 4: {
                 Service.sendBoxInputText(conn, 14, "Tukar koin ke emas",
                         new String[]{"Kurs 1000 koin = 5jt emas"});
                 break;
@@ -5435,7 +5441,7 @@ public class MenuController {
             // }
             // break;
             // }
-            case 4: {
+            case 5: {
                 if (conn.p.type_exp == 0) {
                     conn.p.type_exp = 1;
                     Service.send_notice_box(conn, "Penerimaan EXP telah diaktifkan");
@@ -5445,7 +5451,7 @@ public class MenuController {
                 }
                 break;
             }
-            case 5: {
+            case 6: {
                 Service.sendBoxInputText(conn, 30, "Ubah Kata Sandi", new String[]{"masukkan kata sandi lama",
                         "masukkan kata sandi baru", "masukkan kembali kata sandi baru"});
                 break;

@@ -368,6 +368,7 @@ public class MessageHandler {
             }
             case 23: {
 
+                EyeShop.close(conn.p);
                 if (conn.p.getCurrentShop() != null) {
                     conn.p.setCurrentShop(null);
                     conn.p.setCurrentShopPriceType(null);
