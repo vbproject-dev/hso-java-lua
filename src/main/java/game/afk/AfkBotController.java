@@ -98,13 +98,6 @@ public class AfkBotController {
         this.expSnapshot   = player.exp;
         this.levelSnapshot = player.level;
 
-        // ── Biaya aktivasi (saat ini 0 = gratis; dipotong hanya jika > 0) ──
-        if (GEM_COST_ACTIVATE > 0) {
-            player.deductGemSilent(GEM_COST_ACTIVATE);
-            log.info("[AfkBot] Aktivasi AFK: player={} potong {} gems, sisa={}",
-                    player.name, GEM_COST_ACTIVATE, player.getGem());
-        }
-
         AfkLogger.start(player, afkStartTime);
 
         int r = PATROL_RADIUS;
