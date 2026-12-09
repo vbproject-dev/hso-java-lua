@@ -1681,11 +1681,11 @@ public class MenuController {
                     int vang_recei = 0;
                     for (int i = 0; i < conn.p.pet_di_buon.item.size(); i++) {
                         if (conn.p.pet_di_buon.item.get(i) == 3590) {
-                            vang_recei += 50_000;
+                            vang_recei += 350_000;
                         } else if (conn.p.pet_di_buon.item.get(i) == 3591) {
-                            vang_recei += 75_000;
+                            vang_recei += 550_000;
                         } else if (conn.p.pet_di_buon.item.get(i) == 3592) {
-                            vang_recei += 100_000;
+                            vang_recei += 600_000;
                         }
                     }
                     if (vang_recei > 0) {
@@ -1699,29 +1699,41 @@ public class MenuController {
                         int totalBarang = conn.p.pet_di_buon.item.size();
                         int bonusGem = 0;
                         short bonusItemId = -1;
+                        short bonusItemId2 = -1;
                         short bonusItemQty = 0;
                         String bonusMsg = "";
 
                         if (totalBarang >= 10) {
-                            bonusGem = 500;
-                            bonusItemId = Medal_Material_V2.m_yellow[Util.random(0, 9)];
-                            bonusItemQty = 3;
-                            bonusMsg = "\n+ Bonus Perampok Ulung: " + bonusGem + " permata + " + bonusItemQty + "x Material Medal V2 (Kuning)!";
-                        } else if (totalBarang >= 6) {
+                            // 10+ barang: gem besar + item bonus
                             bonusGem = 200;
-                            bonusItemId = Medal_Material_V2.m_yellow[Util.random(0, 9)];
-                            bonusItemQty = 1;
-                            bonusMsg = "\n+ Bonus Perampok Mahir: " + bonusGem + " permata + " + bonusItemQty + "x Material Medal V2 (Kuning)!";
+                            // bonusItemId = Medal_Material_V2.m_yellow[Util.random(0, 9)];
+                            bonusItemId2 = 478;
+                            bonusItemQty = 10;
+                            bonusMsg = "\n+ Bonus Maling Super Star: " + bonusGem + " permata + " + bonusItemQty + " Permata Ruby!";
+                        } else if (totalBarang >= 6) {
+                            // 6-9 barang: gem sedang + 1 item bonus
+                            bonusGem = 100;
+                            // bonusItemId = Medal_Material_V2.m_yellow[Util.random(0, 9)];
+                            bonusItemId2 = 478;
+                            bonusItemQty = 8;
+                            bonusMsg = "\n+ Bonus Maling Profesional: " + bonusGem + " permata + " + bonusItemQty + " Permata Ruby!";
                         } else if (totalBarang >= 3) {
+                            // 3-5 barang: hanya gem kecil
                             bonusGem = 50;
-                            bonusMsg = "\n+ Bonus Perampok: " + bonusGem + " permata!";
+                            bonusItemId2 = 478;
+                            bonusItemQty = 6;
+                            bonusMsg = "\n+ Bonus Maling Amatir: " + bonusGem + " permata!" + bonusItemQty + " Permata Ruby!";
                         }
+                        // 1-2 barang: hanya gold, tidak ada bonus tambahan
 
                         if (bonusGem > 0) {
                             conn.p.updateGem(bonusGem);
                         }
                         if (bonusItemId > 0) {
                             conn.p.item.add_item_bag47(bonusItemId, bonusItemQty, (byte) 7);
+                        }
+                        if (bonusItemId2 > 0) {
+                            conn.p.item.add_item_bag47(bonusItemId2, bonusItemQty, (byte) 7);
                         }
 
                         Message m = new Message(8);
@@ -1801,11 +1813,11 @@ public class MenuController {
                     int vang_recei = 0;
                     for (int i = 0; i < conn.p.pet_di_buon.item.size(); i++) {
                         if (conn.p.pet_di_buon.item.get(i) == 3590) {
-                            vang_recei += 250_000;
+                            vang_recei += 500_000;
                         } else if (conn.p.pet_di_buon.item.get(i) == 3591) {
-                            vang_recei += 350_000;
+                            vang_recei += 650_000;
                         } else if (conn.p.pet_di_buon.item.get(i) == 3592) {
-                            vang_recei += 450_000;
+                            vang_recei += 700_000;
                         }
                     }
                     if (vang_recei > 0) {
@@ -1830,20 +1842,20 @@ public class MenuController {
                             // bonusItemId = Medal_Material_V2.m_yellow[Util.random(0, 9)];
                             bonusItemId2 = 478;
                             bonusItemQty = 10;
-                            bonusMsg = "\n+ Bonus Pedagang Ulung: " + bonusGem + " permata + " + bonusItemQty + " Material Event Natal!";
+                            bonusMsg = "\n+ Bonus Pedagang Ulung: " + bonusGem + " permata + " + bonusItemQty + " Permata Ruby!";
                         } else if (totalBarang >= 6) {
                             // 6-9 barang: gem sedang + 1 item bonus
                             bonusGem = 100;
                             // bonusItemId = Medal_Material_V2.m_yellow[Util.random(0, 9)];
                             bonusItemId2 = 478;
                             bonusItemQty = 8;
-                            bonusMsg = "\n+ Bonus Pedagang Mahir: " + bonusGem + " permata + " + bonusItemQty + " Material Event Natal!";
+                            bonusMsg = "\n+ Bonus Pedagang Mahir: " + bonusGem + " permata + " + bonusItemQty + " Permata Ruby!";
                         } else if (totalBarang >= 3) {
                             // 3-5 barang: hanya gem kecil
                             bonusGem = 50;
                             bonusItemId2 = 478;
                             bonusItemQty = 6;
-                            bonusMsg = "\n+ Bonus Pedagang: " + bonusGem + " permata!" + bonusItemQty + " Material Event Natal!";
+                            bonusMsg = "\n+ Bonus Pedagang: " + bonusGem + " permata!" + bonusItemQty + " Permata Ruby!";
                         }
                         // 1-2 barang: hanya gold, tidak ada bonus tambahan
 
