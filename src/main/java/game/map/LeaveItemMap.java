@@ -325,6 +325,10 @@ public class LeaveItemMap {
     }
 
     public static void leave_item_by_type4(GameMap gameMap, short id_item, Player p_master, int index_mob) throws IOException {
+        if (id_item < 0 || id_item >= ItemTemplate4.item.size()) {
+            System.out.println("[WARN] leave_item_by_type4: id_item " + id_item + " tidak ada di ItemTemplate4 (size " + ItemTemplate4.item.size() + ")");
+            return;
+        }
         int index_item_map = gameMap.get_item_map_index_able();
         if (index_item_map > -1) {
             //
@@ -359,6 +363,9 @@ public class LeaveItemMap {
     }
 
     private static void leave_item_by_type7(GameMap gameMap, short id_it, Player p_master, int indexmob) throws IOException {
+        if (id_it < 0 || id_it >= ItemTemplate7.item.size()) {
+            return;
+        }
 
         // Drop item7 id 46-145 dinonaktifkan permanen (tidak tergantung setting player)
         if (id_it >= 46 && id_it <= 145) {
@@ -761,21 +768,35 @@ public class LeaveItemMap {
     }
 
     public static void leave_item_event(GameMap gameMap, MobInMap mob, Player p) throws IOException {
-
+        if (mob == null) {
+            return;
+        }
         List<GlobalEvent> events = GameEventManager.gI().getAllEvents();
 
-        List<Integer> dropItems = new ArrayList<>();
+        // Tiap kandidat: {kategori, id inventaris}. Di server ini id item di inventaris
+        // = index di template (lihat GameMap pickup: idadd = id_item), dan ExchangeService
+        // mencocokkan requiredItem.itemId dengan id itu. Jadi itemId dipakai langsung
+        // sebagai index, tapi dicek batasnya sesuai kategori.
+        List<int[]> dropItems = new ArrayList<>();
         for (GlobalEvent event : events) {
             for (RequiredItem requiredItem : event.getRequiredItems()) {
-                dropItems.add(requiredItem.getItemId());
+                byte cat = ExchangeService.resolveCategory(requiredItem);
+                int id = requiredItem.getItemId();
+                if (cat == 7 && id >= 0 && id < ItemTemplate7.item.size()) {
+                    dropItems.add(new int[]{7, id});
+                } else if (cat == 4 && id >= 0 && id < ItemTemplate4.item.size()) {
+                    dropItems.add(new int[]{4, id});
+                }
             }
         }
-        
-        if (!dropItems.isEmpty()) {
-            int randomIndex = (int) (Math.random() * dropItems.size());
-            int randomId = dropItems.get(randomIndex);
 
-            leave_item_by_type4(gameMap, (short) randomId, p, mob.objectId);
+        if (!dropItems.isEmpty()) {
+            int[] pick = dropItems.get((int) (Math.random() * dropItems.size()));
+            if (pick[0] == 7) {
+                leave_item_by_type7(gameMap, (short) pick[1], p, mob.objectId);
+            } else {
+                leave_item_by_type4(gameMap, (short) pick[1], p, mob.objectId);
+            }
         }
     }
 
