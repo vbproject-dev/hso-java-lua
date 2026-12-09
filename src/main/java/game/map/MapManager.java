@@ -127,4 +127,9 @@ public class MapManager {
     public NpcData getNpcData(int npcId) {
         return npcs.get(npcId);
     }
+
+    /** Daftarkan NPC buatan kode (mis. easter egg) tanpa lewat tabel `npc`. */
+    public void registerNpc(NpcData npc) {
+        npcs.put(npc.getId(), npc);
+    }
 }

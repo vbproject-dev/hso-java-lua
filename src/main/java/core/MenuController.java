@@ -98,11 +98,20 @@ public class MenuController {
 
     public static void request_menu(Session conn, int npcId) throws IOException {
         log.debug("MenuController.request_menu() npcID: {}", npcId);
+        // Easter egg: petunjuk samar saat klik NPC biasa (diatur tabel easter_egg_hint)
+        game.event.easteregg.EasterEggEvent.onNpcClick(conn, npcId);
         if (npcId == -43 || npcId == -45 || npcId == -48 || npcId == -46) {
             Menu_ChangeZone(conn);
             return;
         }
         conn.p.isCreateOptions = false;
+
+        // NPC easter egg: label menu dari tabel easter_egg
+        String[] eggMenu = game.event.easteregg.EasterEggEvent.menuFor(npcId);
+        if (eggMenu != null) {
+            send_menu_select(conn, npcId, eggMenu);
+            return;
+        }
 
         String[] menu;
         switch (npcId) {
@@ -598,6 +607,11 @@ public class MenuController {
         }
         if (npcId >= 30000 && menuId == Manager.gI().event) {
             Menu_MobEvent(conn, npcId, menuId, index);
+            return;
+        }
+        // NPC easter egg: aksi menu ditangani NpcRahasia (data dari tabel easter_egg)
+        if (game.event.easteregg.EasterEggEvent.isEggNpc(npcId)) {
+            game.event.easteregg.NpcRahasia.onReceivedMenu(conn, npcId, index);
             return;
         }
         switch (npcId) {

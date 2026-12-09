@@ -60,6 +60,8 @@ public class GameEventManager {
         if (m.event_kemerdekaan) addEvent(new KemerdekaanEvent());
         if (m.event_persimpangan_kematian) addEvent(new PersimpanganKematian());
         if (m.event_kemerdekaan_gems_pagi) addEvent(new KemerdekaanGemsPagi());
+        // Easter egg rahasia (data dari tabel easter_egg; master switch hso.conf: event_easter_egg)
+        if (m.event_easter_egg) addEvent(new game.event.easteregg.EasterEggEvent());
 
         addEvent(new Moba());
     }
@@ -123,7 +125,9 @@ public class GameEventManager {
             case -131, -132, -133, -135 -> isSeasonActive(HalloweenEvent.class);
             // Gerbang Arwah: musim Halloween AKTIF + flag gerbang_arwah ON
             case -134 -> isSeasonActive(HalloweenEvent.class) && isFlagOn(GerbangArwah.class);
-            default -> true;
+            // NPC easter egg (id dari tabel easter_egg): hanya terlihat selama sedang di-spawn
+            default -> !game.event.easteregg.EasterEggEvent.isEggNpc(npcId)
+                    || game.event.easteregg.EasterEggEvent.isNpcVisible(npcId);
         };
     }
 

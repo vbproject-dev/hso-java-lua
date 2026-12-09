@@ -21,6 +21,7 @@ public class EventTop {
     // ── Daftar key event (tambah di sini untuk event baru) ───────────────────
     public static final String HALLOWEEN_RITUAL = "halloween_ritual";
     public static final String NATAL_ELF = "natal_elf";
+    public static final String NATAL_SAPI = "natal_sapi";
 
     public record Entry(String name, int total) {}
 

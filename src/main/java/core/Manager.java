@@ -90,6 +90,7 @@ public class Manager {
     public boolean event_gerbang_arwah = true;
     public boolean event_grinch_ambush = true;
     public boolean event_gerbang_natal = true;
+    public boolean event_easter_egg = true; // master switch easter egg (detail egg ada di tabel `easter_egg`)
     public boolean event_kemerdekaan = true;
     public boolean event_persimpangan_kematian = true;
     public boolean event_kemerdekaan_gems_pagi = true;
@@ -1404,6 +1405,9 @@ public class Manager {
         }
         if (configMap.containsKey("event_gerbang_natal")) {
             event_gerbang_natal = Boolean.parseBoolean(configMap.get("event_gerbang_natal"));
+        }
+        if (configMap.containsKey("event_easter_egg")) {
+            event_easter_egg = Boolean.parseBoolean(configMap.get("event_easter_egg"));
         }
         if (configMap.containsKey("event_kemerdekaan")) {
             event_kemerdekaan = Boolean.parseBoolean(configMap.get("event_kemerdekaan"));

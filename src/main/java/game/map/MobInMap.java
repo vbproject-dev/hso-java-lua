@@ -312,6 +312,7 @@ public class MobInMap extends MainObject {
                             // DailyQuest hook — boss kill
                             if (template != null) {
                                 try {
+                                    game.event.easteregg.EasterEggEvent.onMobKilled(p, template.mob_id);
                                     DailyQuest.on_mob_killed(p, template.mob_id);
                                     DailyQuest.on_party_kill(p, template.mob_id);
                                 } catch (Exception ignored) {}
@@ -407,6 +408,7 @@ public class MobInMap extends MainObject {
             // DailyQuest hook — mob kill
             if (template != null) {
                 try {
+                    game.event.easteregg.EasterEggEvent.onMobKilled(localPlayer, template.mob_id);
                     DailyQuest.on_mob_killed(localPlayer, template.mob_id);
                     DailyQuest.on_party_kill(localPlayer, template.mob_id);
                 } catch (Exception ignored) {}

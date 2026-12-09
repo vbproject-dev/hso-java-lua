@@ -15,6 +15,16 @@ public class NpcElf {
     public static final int NPC_ID = -137;
     private static final String KEY_RITUAL = "natal_elf";
 
+    /**
+     * Catat 1x pengiriman dagang (narik sapi / pet di buon) yang berhasil.
+     * Hanya dihitung selama musim Natal aktif; di luar itu diabaikan.
+     */
+    public static void catatNarikSapi(String playerName) {
+        ChristmasEvent event = GameEventManager.gI().getEvent(ChristmasEvent.class);
+        if (event == null || event.shouldBeRemoved()) return;
+        EventTop.add(EventTop.NATAL_SAPI, playerName, 1);
+    }
+
     public static void onReceivedMenu(Session s, int index) throws IOException {
         ChristmasEvent event = GameEventManager.gI().getEvent(ChristmasEvent.class);
 
@@ -44,9 +54,12 @@ public class NpcElf {
             case 2 -> s.p.sendNoticeBox(EventTop.buildText(EventTop.NATAL_ELF,
                     "TOP PEMBUAT HADIAH", "x", s.p.name));
 
+            case 3 -> s.p.sendNoticeBox(EventTop.buildText(EventTop.NATAL_SAPI,
+                    "TOP NARIK SAPI", "x", s.p.name));
+
             default -> {
                 StringBuilder info = new StringBuilder();
-                info.append("Aku Elf pembantu Santa.\n\n");
+                info.append("Aku Yuki Onna pembantu Santa.\n\n");
                 info.append("Bantu aku membungkus hadiah supaya semua anak desa kebagian!\n\n");
 
                 ExchangeItem ritual = ExchangeService.gI().getItem(NPC_ID, KEY_RITUAL);

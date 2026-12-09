@@ -1628,6 +1628,10 @@ public class MapService {
 
     public static void send_chat(GameMap gameMap, Session conn, Message m2) throws IOException {
         String chat = m2.reader().readUTF();
+        // Easter egg: sandi rahasia / perintah GM "ee ..." tidak disiarkan ke pemain lain
+        if (game.event.easteregg.EasterEggEvent.onChat(conn, chat)) {
+            return;
+        }
         // if(conn.ac_admin >0 && chat.indexOf("t")==0)
         // {
         // int t =Integer.parseInt(chat.substring(1));
