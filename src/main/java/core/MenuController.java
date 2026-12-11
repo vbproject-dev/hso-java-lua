@@ -547,7 +547,7 @@ public class MenuController {
                 menu = new String[]{" Daftar Medan Perang", "Panduan", "Tukar elang", "Masuk Medan Perang"};
                 break;
             }
-            case 114: { // Anna - Wedding
+            case -150: { // Anna - Wedding
                 menu = new String[]{"Menikah", "Batalkan Pernikahan", "Upgrade Cincin", "Informasi Cincin", "Gudang Pasangan"};
                 break;
             }
@@ -734,7 +734,7 @@ public class MenuController {
                 Menu_DoiDongMeDaySTPT(conn, index);
                 break;
             }
-            case 114: {
+            case -150: {
                 Menu_Wedding(conn, index);
                 break;
             }

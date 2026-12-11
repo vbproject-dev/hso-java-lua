@@ -268,6 +268,8 @@ public class MapService {
         }
         long _time = System.currentTimeMillis();
         if (Math.abs(p.x - mx) > (300) || Math.abs(p.y - my) > 300) {
+            feature.anticheat.AntiCheat.report(p, feature.anticheat.CheatType.TELEPORT,
+                    "dari (" + p.x + "," + p.y + ") ke (" + mx + "," + my + ") map=" + gameMap.mapId);
             Message m = new Message(4);
             m.writer().writeByte(0);
             m.writer().writeShort(0);
@@ -280,6 +282,7 @@ public class MapService {
             return;
         }
         p.time_move = _time;
+        feature.anticheat.AntiCheat.onMove(p, mx - p.x, my - p.y);
         p.x = mx;
         p.y = my;
         if (p.isChangemap && p.timeCantChangeMap < _time && (gameMap.mapId < 83 || gameMap.mapId > 86)) {
@@ -2424,8 +2427,15 @@ public class MapService {
             int n = m.reader().readByte();
 
             // int sk_point = conn.p.body.get_skill_point(index_skill);
+            if (index_skill < 0 || index_skill >= conn.p.skillPoint.length) {
+                feature.anticheat.AntiCheat.report(conn.p, feature.anticheat.CheatType.SKILL_INVALID,
+                        "index skill di luar batas: " + index_skill);
+                return;
+            }
             int sk_point1 = conn.p.skillPoint[index_skill];
             if (sk_point1 < 1) {
+                feature.anticheat.AntiCheat.report(conn.p, feature.anticheat.CheatType.SKILL_INVALID,
+                        "skill belum dipelajari, index=" + index_skill);
                 return;
             }
             if (conn.p.item.wear[0] == null) {
@@ -2456,6 +2466,8 @@ public class MapService {
                 return;
             }
             if (conn.p.time_delay_skill[index_skill] > time_) {
+                feature.anticheat.AntiCheat.report(conn.p, feature.anticheat.CheatType.SKILL_SPAM,
+                        "index=" + index_skill + " sisa cooldown " + (conn.p.time_delay_skill[index_skill] - time_) + "ms");
                 if (++conn.p.enough_time_disconnect > 5) {
                     conn.close();
                 }
@@ -2524,6 +2536,11 @@ public class MapService {
                             }
                         }
                     } else if (mob_target != null) {
+                        if (Math.abs(mob_target.x - conn.p.x) > feature.anticheat.AntiCheatConfig.BASE_ATTACK_RANGE + _skill.range_lan
+                                || Math.abs(mob_target.y - conn.p.y) > feature.anticheat.AntiCheatConfig.BASE_ATTACK_RANGE + _skill.range_lan) {
+                            feature.anticheat.AntiCheat.report(conn.p, feature.anticheat.CheatType.OUT_OF_RANGE,
+                                    "mob " + targetId + " di (" + mob_target.x + "," + mob_target.y + "), player di (" + conn.p.x + "," + conn.p.y + ")");
+                        }
                         MainObject.attack(gameMap, conn.p, mob_target, index_skill, _skill, type);
                     } else if (targetId > 10000 && targetId < 11000) {// mob boss
                         Message m2 = new Message(17);
@@ -2984,4 +3001,4 @@ public class MapService {
                     "Gunakan nanti " + (p.time_use_item_arena - System.currentTimeMillis()) / 1000 + " s");
         }
     }
-}
+}

@@ -87,6 +87,8 @@ public class Player extends Body  {
     public boolean isCreateOptions;
     public boolean is_nhanban;
     public final Session conn;
+    /** State anti-cheat pasif (skor suspicion), lihat feature.anticheat.AntiCheat. */
+    public final feature.anticheat.AntiCheatState anticheat = new feature.anticheat.AntiCheatState();
     // public final int index;
     public boolean already_setup;
     // public String name;
@@ -2919,4 +2921,4 @@ public class Player extends Body  {
     }
 
 
-}
+}

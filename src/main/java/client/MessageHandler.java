@@ -57,6 +57,8 @@ public class MessageHandler {
     public void process_msg(Message m) throws IOException {
         boolean isHandledByLua;
 
+        feature.anticheat.AntiCheat.onPacket(conn.p); // anti-cheat pasif: hitung paket/detik
+
         if (Manager.gI().useLua && NativeLua.isLoaded()) {
             isHandledByLua = JavaToLua.call("core.LuaBridge.onMessage", new Object[]{conn, m});
             if (isHandledByLua) {
@@ -193,6 +195,7 @@ public class MessageHandler {
             }
             case 11: {
                 if (conn.p.time_speed_rebuild > System.currentTimeMillis()) {
+                    feature.anticheat.AntiCheat.report(conn.p, feature.anticheat.CheatType.ITEM_SPAM, "cmd=11");
                     if (++conn.p.enough_time_disconnect > 2) {
                         conn.close();
                     }
@@ -205,6 +208,7 @@ public class MessageHandler {
             }
             case -107: {
                 if (conn.p.time_speed_rebuild > System.currentTimeMillis()) {
+                    feature.anticheat.AntiCheat.report(conn.p, feature.anticheat.CheatType.ITEM_SPAM, "cmd=-107");
                     if (++conn.p.enough_time_disconnect > 2) {
                         conn.close();
                     }
@@ -217,6 +221,7 @@ public class MessageHandler {
             }
             case 32: {
                 if (conn.p.time_speed_rebuild > System.currentTimeMillis()) {
+                    feature.anticheat.AntiCheat.report(conn.p, feature.anticheat.CheatType.ITEM_SPAM, "cmd=32");
                     if (++conn.p.enough_time_disconnect > 2) {
                         conn.close();
                     }
@@ -897,4 +902,4 @@ public class MessageHandler {
 
     }
 
-}
+}
