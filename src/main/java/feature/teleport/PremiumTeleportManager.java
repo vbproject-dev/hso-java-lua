@@ -156,7 +156,15 @@ public class PremiumTeleportManager {
     public void init() {
         ensureTableExists();
         loadSessionsFromDB();
-        scheduler.scheduleAtFixedRate(this::checkExpiredSessions, 30, 30, TimeUnit.SECONDS);
+        // scheduleAtFixedRate berhenti SELAMANYA jika task melempar exception —
+        // bungkus supaya satu error tidak mematikan auto-extend & kick semua player.
+        scheduler.scheduleAtFixedRate(() -> {
+            try {
+                checkExpiredSessions();
+            } catch (Throwable t) {
+                log.error("[PremiumTeleport] checkExpiredSessions error (dicoba lagi 30 detik): ", t);
+            }
+        }, 30, 30, TimeUnit.SECONDS);
         log.info("[PremiumTeleport] Manager started — checker every 30s");
         log.info("[PremiumTeleport] Premium maps: 115(gateway) → 111 → 112 → 113 → 114");
     }
@@ -317,10 +325,20 @@ public class PremiumTeleportManager {
      *         terpakai), false jika tidak ada tiket (proses kick lanjut normal)
      */
     public boolean tryAutoExtendWithTicket(Player p) {
-        if (p == null || p.item == null) return false;
+        if (p == null || p.item == null) {
+            log.warn("[PremiumTeleport] Auto-extend dilewati: player/item null ({})", p == null ? "null" : p.name);
+            return false;
+        }
 
         int owned = p.item.total_item_by_id(4, ITEM4_TICKET_ID);
-        if (owned < 1) return false;
+        if (owned < 1) {
+            // Diagnosa: id 319 yang nyasar di kategori lain (mis. 7) tidak ikut terhitung
+            int as7 = p.item.total_item_by_id(7, ITEM4_TICKET_ID);
+            int stacks = p.item.bag47 == null ? -1 : p.item.bag47.size();
+            log.warn("[PremiumTeleport] Auto-extend GAGAL untuk {} (id={}, bot={}): item4#{} di tas = 0 (item7#{} = {}, total stack bag47 = {})",
+                    p.name, p.objectId, p.modeBot, ITEM4_TICKET_ID, ITEM4_TICKET_ID, as7, stacks);
+            return false;
+        }
 
         p.item.remove(4, ITEM4_TICKET_ID, 1);
         p.item.updateBag();
@@ -338,6 +356,31 @@ public class PremiumTeleportManager {
         log.info("[PremiumTeleport] Player {} auto-extended +1h using ticket (item4 id {}), sisa tiket: {}",
                 p.name, ITEM4_TICKET_ID, owned - 1);
         return true;
+    }
+
+    /**
+     * Auto-extend HANYA jika sesi aktif dan sisa waktunya sudah <= threshold.
+     * synchronized + cek ulang sisa waktu di dalam, supaya checker 30 detik dan
+     * tick bot AFK tidak bisa sama-sama memotong tiket untuk jam yang sama.
+     */
+    public synchronized boolean tryAutoExtendIfDue(Player p) {
+        if (p == null) return false;
+        Long expiry = activeSession.get(p.objectId);
+        if (expiry == null) return false;
+        if (expiry - System.currentTimeMillis() > AUTO_EXTEND_THRESHOLD_MS) return false;
+        return tryAutoExtendWithTicket(p);
+    }
+
+    /**
+     * Dipanggil dari AfkBotController.update() (thread map milik bot itu sendiri).
+     * Pemain biasa dicek lewat onPlayerMapUpdate() tiap tick; bot AFK tidak lewat
+     * jalur itu, sehingga dulu hanya bergantung pada checker 30 detik dari thread lain.
+     */
+    public void onAfkBotTick(Player p) {
+        if (p == null || p.map == null) return;
+        int mapId = p.map.mapId;
+        if (!isPremiumMap(mapId) || isGatewayMap(mapId)) return;
+        tryAutoExtendIfDue(p);
     }
 
     /**
@@ -387,13 +430,14 @@ public class PremiumTeleportManager {
         for (Map.Entry<Integer, Long> entry : activeSession.entrySet()) {
             int playerId = entry.getKey();
             long expiry  = entry.getValue();
+            try {
 
             // ── Waktu mau/sudah habis (≤ threshold) → coba auto-extend PROAKTIF
             //    pakai tiket dulu, sebelum sempat benar-benar 0 & kick ──────────
             long remainingCheck = expiry - now;
             if (remainingCheck <= AUTO_EXTEND_THRESHOLD_MS) {
                 Player onlinePlayer = null;
-                for (Session session : Session.SESSION_LIST) {
+                for (Session session : Session.snapshotList()) {
                     if (session != null && session.p != null && session.p.objectId == playerId) {
                         onlinePlayer = session.p;
                         break;
@@ -405,7 +449,7 @@ public class PremiumTeleportManager {
 
                 boolean extended = false;
                 try {
-                    extended = onlinePlayer != null && tryAutoExtendWithTicket(onlinePlayer);
+                    extended = onlinePlayer != null && tryAutoExtendIfDue(onlinePlayer);
                 } catch (Exception e) {
                     log.error("[PremiumTeleport] Auto-extend gagal untuk player {}: {}", playerId, e.getMessage());
                 }
@@ -421,7 +465,7 @@ public class PremiumTeleportManager {
                 activeSession.remove(playerId);
                 removeSessionFromDB(playerId);
 
-                for (Session session : Session.SESSION_LIST) {
+                for (Session session : Session.snapshotList()) {
                     try {
                         if (session == null || session.p == null) continue;
                         Player p = session.p;
@@ -452,7 +496,7 @@ public class PremiumTeleportManager {
             if (remaining <= NOTIFY_15MIN_MS && !Boolean.TRUE.equals(notified15Min.get(playerId))) {
                 notified15Min.put(playerId, Boolean.TRUE);
 
-                for (Session session : Session.SESSION_LIST) {
+                for (Session session : Session.snapshotList()) {
                     try {
                         if (session == null || session.p == null) continue;
                         Player p = session.p;
@@ -468,6 +512,9 @@ public class PremiumTeleportManager {
                                 playerId, e.getMessage());
                     }
                 }
+            }
+            } catch (Exception e) {
+                log.error("[PremiumTeleport] checkExpiredSessions error untuk player {}: ", playerId, e);
             }
         }
     }
@@ -506,7 +553,7 @@ public class PremiumTeleportManager {
             int fromMap = bot.map.mapId;
             game.afk.AfkBotController ctrl = bot.afkBot;
             if (ctrl == null) return;
-            ctrl.stopBotManual();   // tagih sisa, tutup log, keluarkan dari map, simpan
+            ctrl.stopBotPremiumExpired();   // tagih sisa, tutup log (reason=premium_habis), keluarkan dari map, simpan
             GameMap[] gateway = GameMap.getMapById(RETURN_MAP_ID);
             if (gateway != null && gateway[0] != null) {
                 bot.map = gateway[0];

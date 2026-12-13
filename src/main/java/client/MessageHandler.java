@@ -853,7 +853,7 @@ public class MessageHandler {
         ChristmasEvent christmasEvent = GameEventManager.gI().getEvent(ChristmasEvent.class);
         if (christmasEvent != null && !christmasEvent.shouldBeRemoved()) {
             Service.send_notice_nobox_yellow(conn,
-                "🎄 Selamat Natal, Ksatria! Grinch mengancam Pohon Natal desa! Temui Nenek Santa, Elf, dan Penjaga Gerbang Natal untuk membantu menyelamatkan Natal!");
+                "🎄 Selamat Natal, Ksatria! Grinch mengancam Pohon Natal desa! Temui Nenek Santa, Yuki Onna, dan Penjaga Gerbang Natal untuk membantu menyelamatkan Natal!");
         }
         // ──────────────────────────────────────────────────────────────────────
 
@@ -902,4 +902,4 @@ public class MessageHandler {
 
     }
 
-}
+}

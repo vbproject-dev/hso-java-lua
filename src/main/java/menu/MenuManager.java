@@ -1084,6 +1084,16 @@ public class MenuManager {
                         p.sendNoticeBox("Berhasil Diperbaharui");
                     }
                 })
+                .item("Reload Item Map (DB)", p -> {
+                    int bytes = Manager.gI().reloadItemMap();
+                    if (bytes >= 0) {
+                        p.sendNoticeBox("✅ Item Map berhasil dimuat dari database (" + bytes + " byte).\nPemain online perlu relog / pindah map untuk menerima data baru.");
+                    } else {
+                        String why = String.valueOf(Manager.gI().itemMapError);
+                        if (why.length() > 220) why = why.substring(0, 220);
+                        p.sendNoticeBox("❌ Gagal memuat item map dari database. Data lama tetap dipakai.\n" + why);
+                    }
+                })
                 .item("Reload BTF Shop", p -> {
                     ShopManager.getInstance().load();
                     p.sendNoticeBox("Berhasil Diperbaharui");

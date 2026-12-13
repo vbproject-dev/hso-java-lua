@@ -55,6 +55,7 @@ public class AfkBotController {
     private static final long RETURN_MOVE_DELAY = 500L;   // jeda gerak saat kembali
     private static final int  ARRIVE_THRESHOLD  = 30;     // dianggap sampai jika dalam 30px
     private static final long ADMIN_CHECK_INTERVAL = 10_000L; // cek is_active DB tiap 10 detik
+    private static final long PREMIUM_CHECK_INTERVAL = 10_000L; // cek auto-extend tiket premium tiap 10 detik
 
     // ─── Referensi ──────────────────────────────────────────────────────────
     private final Player player;
@@ -80,6 +81,7 @@ public class AfkBotController {
     private long        lastBillTime;      // waktu terakhir pemakaian sudah ditagih (untuk tagihan proporsional)
     private boolean     billingSettled;    // true jika sisa pemakaian sudah ditagih saat berhenti
     private long        nextAdminCheckTime; // waktu berikutnya cek is_active dari DB (panel stop)
+    private long        nextPremiumCheckTime; // waktu berikutnya cek auto-extend tiket premium
     private final long  afkStartTime;     // waktu bot pertama kali diaktifkan
     private long totalExpGained = 0L;   // akumulasi exp selama AFK
     private long expSnapshot    = 0L;   // nilai player.exp saat snapshot terakhir
@@ -120,6 +122,15 @@ public class AfkBotController {
 
             // ── Cek apakah di-stop dari panel admin (setiap 10 detik) ──────
             if (checkAdminStop()) return;
+
+            // ── Auto-extend sesi Teleport Premium pakai tiket ──────────────
+            // Dijalankan di thread map bot ini sendiri (bukan thread checker), jadi
+            // aman terhadap pickup item yang mengubah tas pada saat yang sama.
+            long nowPremium = System.currentTimeMillis();
+            if (nowPremium >= nextPremiumCheckTime) {
+                nextPremiumCheckTime = nowPremium + PREMIUM_CHECK_INTERVAL;
+                feature.teleport.PremiumTeleportManager.gI().onAfkBotTick(player);
+            }
 
             // ── Bot mati → tunggu REVIVE_DELAY lalu hidup lagi ─────────────
             if (player.isdie) {
@@ -579,6 +590,15 @@ public class AfkBotController {
      */
     public void stopBotManual() {
         stopBot("manual", true);
+    }
+
+    /**
+     * Dihentikan oleh SISTEM karena sesi premium teleport habis dan tidak ada tiket
+     * untuk auto-extend. Dicatat dengan alasan sendiri di afk_log supaya tidak
+     * tercampur dengan stop manual dari pemain.
+     */
+    public void stopBotPremiumExpired() {
+        stopBot("premium_habis", true);
     }
 
     /**

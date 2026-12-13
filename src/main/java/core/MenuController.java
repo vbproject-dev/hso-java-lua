@@ -168,11 +168,11 @@ public class MenuController {
                 menu = new String[]{"Tebak Hadiah!", "Informasi"};
                 break;
             }
-            case -138: { // Rusa
+            case -138: { // Rusa Udin
                 menu = new String[]{"Cium Aroma Grinch", "Informasi"};
                 break;
             }
-            case -139: { // Elf
+            case -139: { // Yuki Onna
                 menu = new String[]{"Bungkus Hadiah", "Informasi Bahan", "Top Pembuat Hadiah"};
                 break;
             }

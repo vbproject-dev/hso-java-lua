@@ -58,7 +58,9 @@ public class Manager {
     public final byte[] msg_29_satthu;
     public final byte[] msg_29_phapsu;
     public final byte[] msg_29_xathu;
-    public final byte[] msg_1;
+    public volatile byte[] msg_1; // item_map: dari DB (fallback file data/msg/item_map), lihat reloadItemMap()
+    private byte[] itemMapFile; // isi asli file data/msg/item_map (dasar untuk digabung dengan map_item_block)
+    public volatile String itemMapError; // alasan gagal reload item_map terakhir (null = sukses)
     // public final byte[] msg_61;
 
     public final byte[] msg_eff_70;
@@ -192,6 +194,7 @@ public class Manager {
         this.msg_29_phapsu = Util.loadfile("data/msg/msg_29_2");
         this.msg_29_xathu = Util.loadfile("data/msg/msg_29_3");
         this.msg_1 = Util.loadfile("data/msg/item_map");
+        this.itemMapFile = this.msg_1;
         // this.msg_61 = Util.loadfile("data/msg/msg_61");
         // this.msg_26 = Util.loadfile("data/msg/msg_26");
 
@@ -435,6 +438,7 @@ public class Manager {
                 System.exit(0);
                 return;
             }
+            reloadItemMap();
             MapManager.getInstance().loadMapData();
             (mine = new DailyMine()).init();
 
@@ -477,6 +481,27 @@ public class Manager {
             e.printStackTrace();
             System.err.println("load database err");
             System.exit(0);
+        }
+    }
+
+    /**
+     * Muat item_map (blok tile tiap item map) dari tabel map_item_template + map_item_cell.
+     * Kalau tabel belum ada / kosong / error, data lama (file data/msg/item_map atau hasil load
+     * sebelumnya) TIDAK disentuh. Dipanggil saat init() dan dari menu admin "Reload Item Map (DB)";
+     * client menerima data baru saat login / masuk map.
+     * Return jumlah byte payload, atau -1 kalau gagal.
+     */
+    public int reloadItemMap() {
+        try {
+            byte[] data = ItemMapDb.build(itemMapFile);
+            this.msg_1 = data;
+            this.itemMapError = null;
+            log.info("item_map dimuat dari DB ({} byte)", data.length);
+            return data.length;
+        } catch (Exception e) {
+            this.itemMapError = e.toString();
+            log.warn("item_map dari DB gagal, data lama tetap dipakai: {}", e.toString());
+            return -1;
         }
     }
 
