@@ -1106,78 +1106,82 @@ public class MenuManager {
                         p.sendNoticeBox("❌ Gagal reload tabel messager. Cek log server, data lama tetap dipakai.");
                     }
                 })
-                .item("Buka Wave Event", p -> {
-                    if (p.conn.ac_admin < 5) {
-                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
-                        return;
-                    }
-                    PersimpanganKematian event = GameEventManager.gI().getEvent(PersimpanganKematian.class);
-                    if (event == null) {
-                        p.sendNoticeBox("Event Persimpangan Kematian tidak ditemukan.");
-                        return;
-                    }
-                    p.sendNoticeBox(event.adminForceStart());
-                })
-                .item("Tutup Wave Event", p -> {
-                    if (p.conn.ac_admin < 5) {
-                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
-                        return;
-                    }
-                    PersimpanganKematian event = GameEventManager.gI().getEvent(PersimpanganKematian.class);
-                    if (event == null) {
-                        p.sendNoticeBox("Event Persimpangan Kematian tidak ditemukan.");
-                        return;
-                    }
-                    p.sendNoticeBox(event.adminForceEnd());
-                })
-                .item("Reload Wave Event (dari DB)", p -> {
-                    if (p.conn.ac_admin < 5) {
-                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
-                        return;
-                    }
-                    PersimpanganKematian event = GameEventManager.gI().getEvent(PersimpanganKematian.class);
-                    if (event == null) {
-                        p.sendNoticeBox("Event Persimpangan Kematian tidak ditemukan.");
-                        return;
-                    }
-                    p.sendNoticeBox(event.adminReloadWaves());
-                })
-                .item("Buka Gerbang Arwah (Halloween)", p -> {
-                    if (p.conn.ac_admin < 5) {
-                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
-                        return;
-                    }
-                    GerbangArwah event = GameEventManager.gI().getEvent(GerbangArwah.class);
-                    if (event == null) {
-                        p.sendNoticeBox("Event Gerbang Arwah tidak ditemukan.");
-                        return;
-                    }
-                    p.sendNoticeBox(event.adminForceStart());
-                })
-                .item("Tutup Gerbang Arwah (Halloween)", p -> {
-                    if (p.conn.ac_admin < 5) {
-                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
-                        return;
-                    }
-                    GerbangArwah event = GameEventManager.gI().getEvent(GerbangArwah.class);
-                    if (event == null) {
-                        p.sendNoticeBox("Event Gerbang Arwah tidak ditemukan.");
-                        return;
-                    }
-                    p.sendNoticeBox(event.adminForceEnd());
-                })
-                .item("Reload Wave Gerbang Arwah (dari DB)", p -> {
-                    if (p.conn.ac_admin < 5) {
-                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
-                        return;
-                    }
-                    GerbangArwah event = GameEventManager.gI().getEvent(GerbangArwah.class);
-                    if (event == null) {
-                        p.sendNoticeBox("Event Gerbang Arwah tidak ditemukan.");
-                        return;
-                    }
-                    p.sendNoticeBox(event.adminReloadWaves());
-                })
+//                .item("Buka Wave Event", p -> {
+//                    if (p.conn.ac_admin < 5) {    
+//                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
+//                        return;
+//                    }
+//                    PersimpanganKematian event = GameEventManager.gI().getEvent(PersimpanganKematian.class);
+//                    if (event == null) {
+//                        p.sendNoticeBox("Event Persimpangan Kematian tidak ditemukan.");
+//                        return;
+//                    }
+//                    p.sendNoticeBox(event.adminForceStart());
+//                })
+//                .item("Tutup Wave Event", p -> {
+//                    if (p.conn.ac_admin < 5) {
+//                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
+//                        return;
+//                    }
+//                    PersimpanganKematian event = GameEventManager.gI().getEvent(PersimpanganKematian.class);
+//                    if (event == null) {
+//                        p.sendNoticeBox("Event Persimpangan Kematian tidak ditemukan.");
+//                        return;
+//                    }
+//                    p.sendNoticeBox(event.adminForceEnd());
+//                })
+//                .item("Reload Wave Event (dari DB)", p -> {
+//                    if (p.conn.ac_admin < 5) {
+//                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
+//                        return;
+//                    }
+//                    PersimpanganKematian event = GameEventManager.gI().getEvent(PersimpanganKematian.class);
+//                    if (event == null) {
+//                        p.sendNoticeBox("Event Persimpangan Kematian tidak ditemukan.");
+//                        return;
+//                    }
+//                   p.sendNoticeBox(event.adminReloadWaves());
+//                })
+//                .item("Buka Gerbang Arwah (Halloween)", p -> {
+//                    if (p.conn.ac_admin < 5) {
+//                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
+//                        return;
+//                    }
+//                    GerbangArwah event = GameEventManager.gI().getEvent(GerbangArwah.class);
+//                    if (event == null) {
+//                        p.sendNoticeBox("Event Gerbang Arwah tidak ditemukan.");
+//                        return;
+//                    }
+//                    p.sendNoticeBox(event.adminForceStart());
+//                })
+//                .item("Tutup Gerbang Arwah (Halloween)", p -> {
+//                    if (p.conn.ac_admin < 5) {
+//                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
+//                        return;
+//                    }
+//                    GerbangArwah event = GameEventManager.gI().getEvent(GerbangArwah.class);
+//                    if (event == null) {
+//                        return;
+//                    }
+//                    GerbangArwah event = GameEventManager.gI().getEvent(GerbangArwah.class);
+//                    if (event == null) {
+//                        p.sendNoticeBox("Event Gerbang Arwah tidak ditemukan.");
+//                        return;
+//                    }
+//                    p.sendNoticeBox(event.adminForceEnd());
+//                })
+//                .item("Reload Wave Gerbang Arwah (dari DB)", p -> {
+//                    if (p.conn.ac_admin < 5) {
+//                        p.sendNoticeBox("Anda tidak memiliki cukup izin!");
+//                        return;
+//                    }
+//                    GerbangArwah event = GameEventManager.gI().getEvent(GerbangArwah.class);
+//                    if (event == null) {
+//                        p.sendNoticeBox("Event Gerbang Arwah tidak ditemukan.");
+//                        return;
+//                    }
+//                    p.sendNoticeBox(event.adminReloadWaves());
+//                })
                 .item("Buka Gerbang Natal", p -> {
                     if (p.conn.ac_admin < 5) {
                         p.sendNoticeBox("Anda tidak memiliki cukup izin!");
