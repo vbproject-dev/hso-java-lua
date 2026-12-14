@@ -448,6 +448,16 @@ public class MessageHandler {
 //                    }
 //                    m22.cleanup();
 //                }
+                // Salju di semua map selama musim Natal
+                ChristmasEvent xmas = GameEventManager.gI().getEvent(ChristmasEvent.class);
+                if (xmas != null && !xmas.shouldBeRemoved()) {
+                    Message ms = new Message(76);
+                    ms.writer().writeByte(2);      // 2 = salju
+                    ms.writer().writeShort(-1);    // kepadatan (-1 sedang, -2/-3/-4 makin lebat)
+                    ms.writer().writeShort(-1);    // -1 = tanpa batas durasi
+                    conn.addmsg(ms);
+                    ms.cleanup();
+                }
                 if (conn.p.map.mapId == 48) {
                     // weather map dungeon
                     Message mw = new Message(76);
@@ -490,7 +500,7 @@ public class MessageHandler {
                     GerbangNatal ev = GameEventManager.gI().getEvent(GerbangNatal.class);
                     if (ev != null && ev.isRunning()) {
                         Message mw = new Message(76);
-                        mw.writer().writeByte(4); // TODO: tipe cuaca salju? konfirmasi ke tim client
+                        mw.writer().writeByte(2); // TODO: tipe cuaca salju? konfirmasi ke tim client
                         mw.writer().writeShort(-1);
                         mw.writer().writeShort(-1);
                         conn.addmsg(mw);
@@ -853,7 +863,7 @@ public class MessageHandler {
         ChristmasEvent christmasEvent = GameEventManager.gI().getEvent(ChristmasEvent.class);
         if (christmasEvent != null && !christmasEvent.shouldBeRemoved()) {
             Service.send_notice_nobox_yellow(conn,
-                "🎄 Selamat Natal, Ksatria! Grinch mengancam Pohon Natal desa! Temui Nenek Santa, Yuki Onna, dan Penjaga Gerbang Natal untuk membantu menyelamatkan Natal!");
+                "🎄 Selamat Natal, Ksatria! Grinch mengancam Pohon Natal desa! Temui Santa, Yuki Onna, dan Penjaga Gerbang Natal untuk membantu menyelamatkan Natal!");
         }
         // ──────────────────────────────────────────────────────────────────────
 

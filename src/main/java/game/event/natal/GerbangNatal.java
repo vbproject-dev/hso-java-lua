@@ -31,7 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 public class GerbangNatal extends GameEvent {
 
     // ── Konstanta map ─────────────────────────────────────────────────────────
-    public static final byte  MAP_ID        = 121;
+    public static final byte  MAP_ID        = 117;
     public static final byte  ZONE_ID       = 0;
     private static final short PLAYER_SPAWN_X = (short)(20 * 24);
     private static final short PLAYER_SPAWN_Y = (short)(20 * 24);
@@ -159,7 +159,7 @@ public class GerbangNatal extends GameEvent {
                     kristal.sendPohonFall(p); // spawn + animasi jatuh dari atas
                     pohonVisualSent.add(p);
                 } catch (IOException ignore) {}
-                sendWeather(p, (byte) 4);
+                sendWeather(p, (byte) 2); // salju turun
             }
         }
 
@@ -589,7 +589,7 @@ public class GerbangNatal extends GameEvent {
             m.writer().writeShort(PohonNatalEvent.POHON_VISUAL_ID);
             m.writer().writeInt(dame);
             m.writer().writeInt(kristalHpAfter);
-            m.writer().writeByte(6); // id skill mob, sama seperti Dungeon.java
+            m.writer().writeByte(6); // aslinya 6 id skill mob, sama seperti Dungeon.java
             m.writer().writeByte(0);
             for (Player p : kristal.gameMap.players) {
                 p.conn.addmsg(m);

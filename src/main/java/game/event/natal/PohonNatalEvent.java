@@ -21,11 +21,14 @@ public class PohonNatalEvent extends MobInMap {
     public static final short KRISTAL_Y = (short) (20 * 24); // lokasi kristal
 
     public static final int POHON_VISUAL_ID = 0;
-    public static final short POHON_GRAPHIC_ID = 69;
+    public static final short POHON_GRAPHIC_ID = 530;
 
-    public static int POHON_EFF_111_ID = 55;
+    public static int POHON_EFF_111_ID = 120;
     public static final int POHON_EFF_KEY  = -76;    // key objek efek (short), harus unik; beda dari Halloween (-75)
     public static final int POHON_EFF_FLAG = 105;     // send mapffe
+
+    private static final int INFO_DX = 5;  // negatif = geser kiri
+    private static final int INFO_DY = 0;
 
     public static int POHON_BLANK_GRAPHIC_ID = -1;   // TODO isi id sprite kosong
 
@@ -94,11 +97,11 @@ public class PohonNatalEvent extends MobInMap {
         Message m = new Message(-44);
         m.writer().writeShort(POHON_VISUAL_ID);
         m.writer().writeUTF("Pohon Natal Ajaib");
-        m.writer().writeInt(this.hp);
+        m.writer().writeInt(this.hp); // HP bar di-offset ke kiri supaya ga nutup nama
         m.writer().writeInt(this.maxHp);
         m.writer().writeShort(0);
-        m.writer().writeShort(x);
-        m.writer().writeShort(y);
+        m.writer().writeShort(x + INFO_DX);
+        m.writer().writeShort(y + INFO_DY);
         m.writer().writeByte(2);
         m.writer().writeByte(2);
         m.writer().writeUTF("");
