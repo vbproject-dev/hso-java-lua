@@ -173,7 +173,7 @@ public class MenuController {
                 break;
             }
             case -139: { // Yuki Onna
-                menu = new String[]{"Bungkus Hadiah", "Informasi Bahan", "Top Pembuat Hadiah"};
+                menu = new String[]{"Bungkus Hadiah", "Informasi Bahan", "Top Pembuat Hadiah", "Top Narik Sapi"};
                 break;
             }
             
@@ -330,7 +330,7 @@ public class MenuController {
                 break;
             }
             case -33: { // da dich chuyen
-                menu = new String[]{"Kota Pelabuhan", "Kota Harta Karun", "Area Perdagangan", "Gurun",
+                menu = new String[]{"Kota Musim Dingin", "Kota Harta Karun", "Area Perdagangan", "Gurun",
                         "Jurang Tenggelam",
                         "Kuburan Pasir", "Mata Air Hantu", "Makam Lantai 1", "Makam Lantai 3", "Hutan Dataran Tinggi",
                         "Tebing Curam",
@@ -338,10 +338,9 @@ public class MenuController {
                 break;
             }
             case -55: { // da dich chuyen
-                menu = new String[]{"Kota Pelabuhan", "Area Perdagangan", "Labirin", "Labirin Lantai 3",
-                        "Kota Musim Dingin",
+                menu = new String[]{"Kota Harta Karun", "Kota Musim Dingin", "Desa Serigala ", "Labirin", "Labirin Lantai 3",
                         "Lembah es", "Kaki gunung salju", "Celah es", "Jurang kabut", "Stasiun gunung salju",
-                        "Kota Harta Karun"};
+                        };
                 break;
             }
             case -10: { // da dich chuyen
@@ -5695,12 +5694,11 @@ public class MenuController {
         Vgo vgo = null;
         switch (index) {
             case 0: { // kota pelabuhan
-                // vgo = new Vgo();
-                // vgo.toMap = 67;
-                // vgo.toX = 576;
-                // vgo.toY = 222;
-                // conn.p.changeMap(conn.p, vgo);
-                Service.send_notice_box(conn, "Area ini sedang ada kontruksi ulang");
+                vgo = new Vgo();
+                vgo.toMap = 93;
+                vgo.toX = 462;
+                vgo.toY = 342;
+                conn.p.changeMap(conn.p, vgo);
                 break;
             } 
             case 1: { // kota harta karun
@@ -5830,42 +5828,25 @@ public class MenuController {
         }
         Vgo vgo = null;
         switch (index) {
-            case 0: { // kota pelabuhan
+            //case 0: { // kota pelabuhan
                 // vgo = new Vgo();
                 // vgo.toMap = 67;
                 // vgo.toX = 576;
                 // vgo.toY = 222;
                 // conn.p.changeMap(conn.p, vgo);
                 // break;
-                Service.send_notice_box(conn, "Area ini sedang ada kontruksi ulang");
-                break;
-            }
-            case 1: { // area perdagangan
-                // vgo = new Vgo();
-                // vgo.idmapgo = 82;
-                // vgo.xnew = 432;
-                // vgo.ynew = 354;
-                // conn.p.changemap(conn.p, vgo);
-                Service.send_notice_box(conn, "Area ini sedang dalam perbaikan");
-                break;
-            }
-            case 2: { // labirin
+            //    Service.send_notice_box(conn, "Area ini sedang ada kontruksi ulang");
+            //    break;
+            //}
+            case 0: { // kota harta karun
                 vgo = new Vgo();
-                vgo.toMap = 74;
-                vgo.toX = 258;
-                vgo.toY = 354;
+                vgo.toMap = 33;
+                vgo.toX = 432;
+                vgo.toY = 480;
                 conn.p.changeMap(conn.p, vgo);
                 break;
             }
-            case 3: { // labirin lantai 3
-                vgo = new Vgo();
-                vgo.toMap = 77;
-                vgo.toX = 576;
-                vgo.toY = 222;
-                conn.p.changeMap(conn.p, vgo);
-                break;
-            }
-            case 4: { // kota musim dingin
+            case 1: { // kota musim dingin
                 vgo = new Vgo();
                 vgo.toMap = 93;
                 vgo.toX = 462;
@@ -5873,6 +5854,40 @@ public class MenuController {
                 conn.p.changeMap(conn.p, vgo);
                 break;
             }
+            //case 1: { // area perdagangan
+                // vgo = new Vgo();
+                // vgo.idmapgo = 82;
+                // vgo.xnew = 432;
+                // vgo.ynew = 354;
+                // conn.p.changemap(conn.p, vgo);
+            //    Service.send_notice_box(conn, "Area ini sedang dalam perbaikan");
+            //    break;
+            //}
+            case 2: { // labirin
+                vgo = new Vgo();
+                vgo.toMap = 1;
+                vgo.toX = 432;
+                vgo.toY = 354;
+                conn.p.changeMap(conn.p, vgo);
+                break;
+            }
+            case 3: { // labirin
+                vgo = new Vgo();
+                vgo.toMap = 74;
+                vgo.toX = 258;
+                vgo.toY = 354;
+                conn.p.changeMap(conn.p, vgo);
+                break;
+            }
+            case 4: { // labirin lantai 3
+                vgo = new Vgo();
+                vgo.toMap = 77;
+                vgo.toX = 576;
+                vgo.toY = 222;
+                conn.p.changeMap(conn.p, vgo);
+                break;
+            }
+            
             case 5: { // lembah es
                 vgo = new Vgo();
                 vgo.toMap = 94;
@@ -5913,14 +5928,7 @@ public class MenuController {
                 conn.p.changeMap(conn.p, vgo);
                 break;
             }
-            case 10: { // kota harta karun
-                vgo = new Vgo();
-                vgo.toMap = 33;
-                vgo.toX = 432;
-                vgo.toY = 480;
-                conn.p.changeMap(conn.p, vgo);
-                break;
-            }
+            
             default: {
                 Service.send_notice_box(conn, "Chưa có chức năng");
                 break;

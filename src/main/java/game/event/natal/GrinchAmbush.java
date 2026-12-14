@@ -30,7 +30,7 @@ public class GrinchAmbush extends GameEvent {
 
     // set map_id yang boleh kedatangan hantu ambush. Kosong = semua map boleh.
     private static final Set<Integer> AMBUSH_MAP_IDS = Set.of(
-        118, 119, 120  
+        92 
     );
 
     // Kalau spawn gagal (mis. map di daftar belum ter-load / template mob
@@ -45,7 +45,7 @@ public class GrinchAmbush extends GameEvent {
     private static final int   AMBUSH_OBJECT_ID = 29_998; // cuma 1 ambush aktif -> aman pakai id tetap
 
     // ── Hadiah ───────────────────────────────────────────────────────────────
-    public static final short TOKEN_ID           = 478;
+    public static final short TOKEN_ID           = 479;
     public static final byte  ITEM_CAT_MATERIAL  = 7;
     private static final int  TOKEN_DROP_MIN     = 5;
     private static final int  TOKEN_DROP_MAX     = 10;

@@ -115,9 +115,9 @@ public class GameEventManager {
         return switch (npcId) {
             case -120 -> isSeasonActive(ChristmasEvent.class); // Santa
             // Rusa, Elf, Manusia Salju, Nenek Santa: musim Natal
-            case -136, -137, -138, -140, -141, -142 -> isSeasonActive(ChristmasEvent.class);
+            case -136, -137, -138, -139 -> isSeasonActive(ChristmasEvent.class);
             // Gerbang Natal: musim Natal AKTIF + flag gerbang_natal ON
-            case -139 -> isSeasonActive(ChristmasEvent.class) && isFlagOn(GerbangNatal.class);
+            case -140 -> isSeasonActive(ChristmasEvent.class) && isFlagOn(GerbangNatal.class);
             case -121, -122, -123 -> isSeasonActive(KemerdekaanEvent.class); // Paskibraka, Pak Lurah, Nenek Merdeka
             // Penjaga Persimpangan: butuh musim Kemerdekaan AKTIF + flag persimpangan ON
             case -126 -> isSeasonActive(KemerdekaanEvent.class) && isFlagOn(PersimpanganKematian.class);
