@@ -38,7 +38,7 @@ public class GrinchAmbush extends GameEvent {
     private static final int RETRY_FAIL_SEC = 30;
 
     // ── Konstanta mob ────────────────────────────────────────────────────────
-    private static final short AMBUSH_MOB_TEMPLATE_ID = 246; 
+    private static final short AMBUSH_MOB_TEMPLATE_ID = 264; 
     private static final int   AMBUSH_HP     = 400_000;
     private static final int   AMBUSH_DAMAGE = 25_000;
     private static final int   AMBUSH_DEF    = 6_000;

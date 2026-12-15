@@ -16,10 +16,10 @@ import java.util.Set;
  */
 public class ChristmasEvent extends GameEvent {
 
-    private static final int START_MONTH = 11;
-    private static final int START_DAY   = 1;
+    private static final int START_MONTH = 12;
+    private static final int START_DAY   = 15;
     private static final int END_MONTH   = 1;
-    private static final int END_DAY     = 1;
+    private static final int END_DAY     = 30;
 
     // ── Flag Gerbang Natal ───────────────────────────────────────────────────
     private boolean pohonHancur = false;
