@@ -101,20 +101,24 @@ public class Option {
 
         if (this.id == 81 || this.id == 86 || this.id == 88 || this.id == 77 || this.id == 79) // giây dòng vip
         {
-            return (int) (parbuffer * tier * 0.5);
+            // 740 fix = nilai = dasar + kenaikan per tier (sebelumnya turun saat upgrade)
+            return parbuffer + (int) (parbuffer * tier * 0.5);
         }
         if (this.id == 85 || this.id == 87 || this.id == 80 || this.id == 82) // dòng vip
         {
-            return (int) (parbuffer * tier * 0.07);
+            // 740 fix = nilai = dasar + kenaikan per tier (sebelumnya turun saat upgrade)
+            return parbuffer + (int) (parbuffer * tier * 0.07);
         }
         if (this.id == 78 || this.id == 76) // dòng vip
         {
-            return (int) (parbuffer * tier * 0.1);
+            // 740 fix = nilai = dasar + kenaikan per tier (sebelumnya turun saat upgrade)
+            return parbuffer + (int) (parbuffer * tier * 0.1);
         }
 
         if ((this.id >= 76 && this.id <= 89) || this.id == 97 || this.id == 98 || this.id == 95) // dòng vip
         {
-            return (int) (parbuffer * tier * 0.07);
+            // 740 fix = nilai = dasar + kenaikan per tier (sebelumnya turun saat upgrade)
+            return parbuffer + (int) (parbuffer * tier * 0.07);
         }
         if (this.id >= 29 && this.id <= 36 || this.id >= 16 && this.id <= 22 || this.id == 41) {
             parbuffer += 50 * tier;

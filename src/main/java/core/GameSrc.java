@@ -1051,7 +1051,12 @@ public class GameSrc {
         } catch (IOException e) {
         }
         System.out.println("[MEDAL_DEBUG] Create_Medal: type=" + type + " id=" + id + " tem=" + tem + " savedSlot=" + conn.p.id_Upgrade_Medal_Star);
-        if (id != -1 && tem == 7) {
+        // 740 fix = cek batas ID item7 dari client supaya tidak IndexOutOfBounds
+        if (tem == 7 && (id < 0 || id >= ItemTemplate7.item.size())) {
+            Service.send_notice_box(conn, "Item tidak valid!");
+            return;
+        }
+        if (tem == 7) {
             byte type_item = ItemTemplate7.item.get(id).getType();
             if (type_item != 54) {
                 Service.send_notice_box(conn, "Item tidak valid!");
@@ -1061,6 +1066,11 @@ public class GameSrc {
         switch (type) {
             case 0: { // fusion
                 if (tem == 7) {
+                    // 740 fix = material V2 tidak bisa digabung (menu fusion)
+                    if (template.Medal_Material_V2.isMaterial(id)) {
+                        Service.send_notice_box(conn, "Material ini tidak bisa digabung!");
+                        return;
+                    }
                     if (id >= 246 && id < 346) {
                         Service.send_notice_box(conn, "Level item telah mencapai maksimal!");
                         return;
@@ -1077,6 +1087,11 @@ public class GameSrc {
                         m.cleanup();
                     }
                 } else if (tem == 3) {
+                    // 740 fix = cek batas slot tas dari client
+                    if (id < 0 || id >= conn.p.item.bag3.length) {
+                        Service.send_notice_box(conn, "Item tidak valid!");
+                        return;
+                    }
                     Item3 it_temp = conn.p.item.bag3[id];
                     boolean isMedalV1 = it_temp != null
                             && (it_temp.id == 4587 || it_temp.id == 4588 || it_temp.id == 4589 || it_temp.id == 4590 || it_temp.id == 5288);
@@ -1129,11 +1144,19 @@ public class GameSrc {
                     Service.send_notice_box(conn, "Level item telah mencapai maksimal!");
                     return;
                 }
+                // 740 fix = cek batas ID item7 dan tolak gabung material V2
+                if (id < 0 || id >= ItemTemplate7.item.size()) {
+                    Service.send_notice_box(conn, "Item tidak valid!");
+                    return;
+                }
+                if (template.Medal_Material_V2.isMaterial(id)) {
+                    Service.send_notice_box(conn, "Material ini tidak bisa digabung!");
+                    return;
+                }
                 String name = ItemTemplate7.item.get(id).getName();
                 Service.sendBoxInputText(conn, 7, name, new String[]{"Jumlah (5000 emas/1)"});
-                if (conn.p.fusion_material_medal_id == -1) {
-                    conn.p.fusion_material_medal_id = id;
-                }
+                // 740 fix = selalu pakai material pilihan terbaru, bukan pilihan lama yang tertinggal
+                conn.p.fusion_material_medal_id = id;
                 break;
             }
             case 3: { // create

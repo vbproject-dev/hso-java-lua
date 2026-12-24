@@ -1662,7 +1662,11 @@ public class MenuManager {
             helper.submenu("Pilih Warna (Admin)", wizardPilihWarnaMedalV2Admin());
         }
 
-        helper.menu("Upgrade Medal", p -> Service.send_box_UI(p.conn, 33));
+        // 740 fix = reset flag create sebelum Upgrade Medal (menu Master Medal V2)
+        helper.menu("Upgrade Medal", p -> {
+            p.ResetCreateItemStar();
+            Service.send_box_UI(p.conn, 33);
+        });
 
         // .menu("Gabung material medal", p -> Service.send_box_UI(p.conn, 24))
         helper.menu("Close", "Tutup", MenuManager::navigateBack);
@@ -1864,7 +1868,11 @@ public class MenuManager {
                 .SubMenuBuilder
                 .create(-36)
                 .item("Upgrade Equipment", p -> Service.send_box_UI(p.conn, 18))
-                .item("Upgrade Medal", p -> Service.send_box_UI(p.conn, 33))
+                // 740 fix = reset flag create sebelum Upgrade Medal (menu Kakek Penyihir)
+                .item("Upgrade Medal", p -> {
+                    p.ResetCreateItemStar();
+                    Service.send_box_UI(p.conn, 33);
+                })
                 .item("Back", "Kembali", MenuManager::navigateBack)
                 .build();
     }

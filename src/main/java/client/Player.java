@@ -319,6 +319,9 @@ public class Player extends Body  {
         isCreateItemStar = false;
         ClazzItemStar = -1;
         TypeItemStarCreate = -1;
+        // 740 fix = flag create medal V1 & V2 direset supaya tidak salah buat medal
+        id_medal_is_created = -1;
+        id_medal_is_created_v2 = -1;
     }
 
     public EffTemplate get_eff(int id) {
@@ -2921,4 +2924,4 @@ public class Player extends Body  {
     }
 
 
-}
+}

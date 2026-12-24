@@ -46,4 +46,12 @@ public class Medal_Material_V2 {
         for (int i = 0; i < result.length; i++) result[i] = ids.get(i);
         return result;
     }
+
+    // 740 fix = cek apakah ID termasuk material Medal V2
+    public static boolean isMaterial(short id) {
+        for (short m : getAllMaterialIds()) {
+            if (m == id) return true;
+        }
+        return false;
+    }
 }
