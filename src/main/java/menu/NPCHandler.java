@@ -35,7 +35,7 @@ public class NPCHandler {
 
     public static boolean isHandled(byte npcId) {
         return switch (npcId) {
-            case -91, -32, -36, -44, -53, -95, -100, -102, -111, -112 -> true;
+            case -91, -32, -36, -44, -53, -95, -100, -102, -111, -112, -113, -114 -> true;
             default -> false;
         };
     }
@@ -56,6 +56,9 @@ public class NPCHandler {
             case -111 -> MenuManager.openMedalV2Menu(player);
             // Poin Shop — jual item pakai poin isi ulang emas/permata (topup.TopupController)
             case -112 -> MenuManager.openPoinShopMenu(player);
+            // NPC Ancient City
+            case -113 -> NpcAncientCity.openAstronot(player);
+            case -114 -> NpcAncientCity.openDokter(player);
         }
     }
 }

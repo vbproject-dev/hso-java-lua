@@ -78,7 +78,7 @@ public class StatGenerator {
         }
 
         List<List<StatConfig>> remainingGroups = new ArrayList<>(groups);
-        Collections.shuffle(remainingGroups, random);
+        MedalV2Db.acak(remainingGroups, random);
 
         List<StatEntry> selectedStats = new ArrayList<>();
         Set<EnumOption> usedOptions = new HashSet<>();
@@ -112,7 +112,10 @@ public class StatGenerator {
      * RATE + VALUE (mis. FIRE_BURN_RATE & FIRE_BURN_VALUE) digabung dalam satu grup
      * agar selalu muncul bersama. Stat yang berdiri sendiri tetap jadi grup isi 1.
      */
-    private static List<List<StatConfig>> buildMedalV2Pool() {
+    static List<List<StatConfig>> buildMedalV2Pool() {
+        // Pengaturan dari web admin; kalau kosong, pakai pool bawaan di bawah
+        List<List<StatConfig>> db = MedalV2Db.pool();
+        if (db != null) return db;
         List<List<StatConfig>> groups = new ArrayList<>();
 
         // ---- Pool dasar (sama seperti Medal V1) — semua berdiri sendiri ----
@@ -155,9 +158,9 @@ public class StatGenerator {
         groups.add(List.of(new StatConfig(MAX_HP_DMG, 6, 6)));
 
         // ---- Pasangan RATE + VALUE — SELALU diambil/dilewati bersama-sama ----
-        groups.add(List.of(new StatConfig(FIRE_BURN_RATE, 6, 6), new StatConfig(FIRE_BURN_VALUE, 3, 3)));
+        groups.add(List.of(new StatConfig(FIRE_BURN_RATE, 6, 6), new StatConfig(FIRE_BURN_VALUE, 3000, 3000)));
         groups.add(List.of(new StatConfig(COLD_BURN_RATE, 6, 6), new StatConfig(COLD_BURN_VALUE, 3000, 3000)));
-        groups.add(List.of(new StatConfig(INVISIBLE_RATE, 6, 6), new StatConfig(INVISIBLE_VALUE, 3000, 3000)));
+        groups.add(List.of(new StatConfig(INVISIBLE_RATE, 10, 10), new StatConfig(INVISIBLE_VALUE, 600, 600)));
         groups.add(List.of(new StatConfig(COOLDOWN_REDUCTION_RATE, 6, 6), new StatConfig(COOLDOWN_REDUCTION_VALUE, 3000, 3000)));
         groups.add(List.of(new StatConfig(MAGIC_SHIELD_RATE, 10, 10), new StatConfig(MAGIC_SHIELD_VALUE, 3000, 3000)));
         groups.add(List.of(new StatConfig(CONFUSION_RATE, 6, 6), new StatConfig(CONFUSION_VALUE, 3000, 3000)));
@@ -311,7 +314,7 @@ public class StatGenerator {
         List<List<StatConfig>> groups = buildMedalV2Pool();
 
         int maxCount = (color >= 0 && color < MEDAL_V2_MAX_STAT_BY_COLOR.length)
-                ? MEDAL_V2_MAX_STAT_BY_COLOR[color] : 0;
+                ? MedalV2Db.jumlah(color, MEDAL_V2_MAX_STAT_BY_COLOR[color]) : 0;
 
         entries.addAll(generateGroupedStats(maxCount, groups, color));
 
@@ -328,6 +331,7 @@ public class StatGenerator {
         int maxStats = (item.color >= 0 && item.color < MEDAL_V2_UPGRADE_MAX_STAT_BY_COLOR.length)
                 ? MEDAL_V2_UPGRADE_MAX_STAT_BY_COLOR[item.color]
                 : MEDAL_V2_UPGRADE_MAX_STAT_BY_COLOR[0];
+        maxStats = MedalV2Db.batas(item.color, maxStats);
 
         int currentStatCount = 0;
         for (Option op : item.op) {
@@ -363,7 +367,7 @@ public class StatGenerator {
 
         if (pool.isEmpty()) return; // Tidak ada grup yang muat / semua slot sudah terisi
 
-        List<StatConfig> chosenGroup = pool.get(random.nextInt(pool.size()));
+        List<StatConfig> chosenGroup = MedalV2Db.pilih(pool, random);
         for (StatConfig cfg : chosenGroup) {
             double value = cfg.generateRandomValue(random, item.color);
             item.op.add(new StatEntry(cfg.getOption(), value).toOption(item.id));

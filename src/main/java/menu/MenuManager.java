@@ -1656,9 +1656,14 @@ public class MenuManager {
                 .submenu("Buat Medal V2", wizardCreateMedalV2())
                 .submenu("Lepas Medal", wizardLepasMedalV2(player));
 
-        // Admin-only: pilih warna medal V2 secara manual (Putih s/d Hijau),
-        // bypass random roll & bypass force-orange dari Manager.BuffAdmin.
         if (player.conn.ac_admin > 3) {
+            helper.submenu("Medal Rata Kanan (GM)", MenuHelper.SubMenuBuilder.create(-111)
+                .item("Ksatria", p -> equipment.MedalGM.buatRataKanan(p, 0))
+                .item("Penyihir", p -> equipment.MedalGM.buatRataKanan(p, 1))
+                .item("Assasin", p -> equipment.MedalGM.buatRataKanan(p, 2))
+                .item("Penembak", p -> equipment.MedalGM.buatRataKanan(p, 3))
+                .item("Back", "Kembali", MenuManager::navigateBack)
+                .build());
             helper.submenu("Pilih Warna (Admin)", wizardPilihWarnaMedalV2Admin());
         }
 

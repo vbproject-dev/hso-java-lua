@@ -1250,6 +1250,8 @@ public class GameSrc {
                         conn.p.admin_selected_color_v2 = -1;
                     } else if (conn.ac_admin > 3 && Manager.BuffAdmin) {
                         color_ = 4;
+                    } else if (creatingV2) {
+                        color_ = equipment.MedalV2Db.rollWarna(); // peluang dari web admin
                     } else if (creatingV2 || conn.p.id_medal_is_created == 4) {
                         // Medal V2 (semua index) & Medal MBG (V1 index 4): peluang color 5 (hijau) tersedia
                         // Hijau  (5): 1%  (ran 0-1)

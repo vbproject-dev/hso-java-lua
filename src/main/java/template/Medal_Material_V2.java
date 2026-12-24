@@ -6,27 +6,22 @@ package template;
  * baru khusus Medal V2 (bukan re-use item lv1/lv3 lama), jadi tidak akan
  * bentrok / berebut stok dengan sistem medal lama.
  *
- * !! PENTING !! ID di bawah adalah PLACEHOLDER. Insert baris baru ke tabel
- * `item7` dengan ID ini (lihat medal_v2_migration.sql) sebelum dipakai,
- * atau ganti nilainya supaya cocok dengan ID kosong di database kamu.
- *
- * medal_create_material_v2[i] = salah satu nilai di bawah (langsung dipakai
- * tanpa offset tier, karena ini item khusus V2, bukan varian level dari
- * item lain).
+ * ID 482-531 = baris item7 yang dibuat oleh ancient_city_v2.sql.
+ * ID item7 harus berurutan tanpa celah, karena server mengaksesnya lewat indeks list.
  */
 public class Medal_Material_V2 {
 
     // 2 grup "putih" x 10 item (grup dipilih acak beda supaya nama material slot 0 & 1 tidak sama)
     public static short[][] m_white = new short[][]{
-            new short[]{500, 501, 502, 503, 504, 505, 506, 507, 508, 509},
-            new short[]{510, 511, 512, 513, 514, 515, 516, 517, 518, 519},
+            new short[]{482, 483, 484, 485, 486, 487, 488, 489, 490, 491},
+            new short[]{492, 493, 494, 495, 496, 497, 498, 499, 500, 501},
     };
 
-    public static short[] m_blue = new short[]{520, 521, 522, 523, 524, 525, 526, 527, 528, 529};
+    public static short[] m_blue = new short[]{502, 503, 504, 505, 506, 507, 508, 509, 510, 511};
 
-    public static short[] m_yellow = new short[]{530, 531, 532, 533, 534, 535, 536, 537, 538, 539};
+    public static short[] m_yellow = new short[]{512, 513, 514, 515, 516, 517, 518, 519, 520, 521};
 
-    public static short[] m_violet = new short[]{540, 541, 542, 543, 544, 545, 546, 547, 548, 549};
+    public static short[] m_violet = new short[]{522, 523, 524, 525, 526, 527, 528, 529, 530, 531};
 
     /**
      * Semua ID material Medal V2 digabung jadi satu array — dipakai untuk
